@@ -5,3 +5,10 @@ nodes:
   - role: control-plane
   - role: worker
   - role: worker
+services:
+  TradingServer:
+    build:
+      context: ./TradingServer
+      dockerfile: dockerfile
+    ports:
+      - "8123:8123"
