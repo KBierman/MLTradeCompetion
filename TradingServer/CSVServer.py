@@ -14,7 +14,10 @@ def startup():
         # Listen for incoming connections
         server.listen()
         print(f"[SERVER] Listening on {HOST}:{PORT}...")
-        conn, addr = server.accept()
+        while True:
+            conn, addr = server.accept()
+            threading.Thread(target=connStream, args=(conn,addr,), kwargs={}).start()
+def connStream(conn, addr):
         with conn:
             conn.settimeout(1)
             print('Connected by', addr)
