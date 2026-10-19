@@ -7,52 +7,48 @@ import pandas as pd
 
 HOST = '127.0.0.1'    # The remote host
 PORT = 50007
+connections = []
+addresses = []
+checkTime = time.time()
 def startup():
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
         # Bind the socket to the address and port
         server.bind((HOST, PORT))
         # Listen for incoming connections
         server.listen()
-        print(f"[SERVER] Listening on {HOST}:{PORT}...")
+        print(f"[SERVER] Listening on {HOST}:{PORT}...")        
+        threading.Thread(target=outputStreamAll, args=(), kwargs={}).start()
         while True:
             conn, addr = server.accept()
-            threading.Thread(target=connStream, args=(conn,addr,), kwargs={}).start()
+            if (conn != ""):
+                print(f"New Connection to {addr}\n")
+                connections.append(conn)
+                addresses.append(addr)
+                threading.Thread(target=connStream, args=(conn,addr,), kwargs={}).start()
+
+
 def connStream(conn, addr):
         with conn:
-            conn.settimeout(1)
             print('Connected by', addr)
-            threads = [threading.Thread(target=inputStream, args=(conn,), kwargs={}), threading.Thread(target=outputStream, args=(conn,), kwargs={})]
             try:
-                for thread in threads:
-                    thread.start()
-
                 while True:
-                    pass
+                    data = conn.recv(1024)
+                    if (data == "BOOSTER".encode()):
+                        print("BOOSTER GOLD")
+                        add_transaction('Billy', 150.75, 'CREDIT')
+                        conn.sendall("GOLD".encode())
             except KeyboardInterrupt:
                 print("Ended by user.")
-                for thread in threads:
-                    thread.join()
 
-def outputStream(conn):
+def outputStreamAll():
+    global checkTime
     while True:
-        message = f"User cash: {readTotal("Billy")}\n"
-        print(message)
-        
-        # Send data as bytes
-        conn.sendall(message.encode('utf-8'))
-        time.sleep(1)
-
-def inputStream(conn):
-    while True:
-        try:
-            data = conn.recv(1024)
-            if not data: break
-            if (data == "BOOSTER".encode()):
-                print("BOOSTER GOLD")
-                add_transaction('Billy', 150.75, 'CREDIT')
-                conn.sendall("GOLD".encode())
-        except socket.timeout:
-            pass
+        if (time.time() >= checkTime):
+            checkTime = (checkTime + 1) if time.time() == checkTime else (time.time()+1)
+            message = f"User cash: {readTotal("Billy")}\n"
+            for conn in connections:
+                print(message)
+                conn.sendall(message.encode('utf-8'))
 
 file_path = './TradingServer/tradingDatabase.csv'
 fieldnames = ['timestamp', 'account_id', 'amount', 'type']
