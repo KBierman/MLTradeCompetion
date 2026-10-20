@@ -11,8 +11,9 @@ with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
             while True:
                 try:
                     if keyboard.is_pressed('q'):
-                        print("Booster?")
-                        server.sendall("BOOSTER".encode())
+                        server.sendall("I want to buy 399".encode())
+                    elif keyboard.is_pressed('w'):
+                        server.sendall("I want to sell 399".encode())
                     data = server.recv(1024)
                     if not data: break
                     print(data.decode())

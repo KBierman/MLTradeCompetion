@@ -7,6 +7,8 @@ import pandas as pd
 
 HOST = '127.0.0.1'    # The remote host
 PORT = 50007
+# name: [current PPU, current U unsold, U max]
+stocks = dict({'AAA':[139, 139994,2000000]})
 connections = []
 addresses = []
 checkTime = time.time()
@@ -32,11 +34,41 @@ def connStream(conn, addr):
             print('Connected by', addr)
             try:
                 while True:
-                    data = conn.recv(1024)
-                    if (data == "BOOSTER".encode()):
-                        print("BOOSTER GOLD")
-                        add_transaction('Billy', 150.75, 'CREDIT')
+                    try:
+                        data = conn.recv(1024).decode()
+                    except ConnectionResetError:
+                            print(f"Connection to {addr} closed.")
+                            connections.remove(conn)
+                            break
+                    # buy orders are recieved as 'I want to buy x amount of stock y at price z. User-Broker'
+                    # if the buy order is below sell value it will need a waiting list
+                    if (data[:14] == "I want to buy "):
+                        currentEndIndex = data[14:].index(" ")
+                        stockAmount = float(data[14:currentEndIndex])
+                        currentStartIndex = data.index("k") + 2
+                        currentEndIndex = data.index(" at")
+                        stock = data[currentStartIndex:currentEndIndex]
+                        currentStartIndex = data.index("ce") + 3
+                        currentEndIndex = data.index(".")
+                        price = float(data[currentStartIndex:currentEndIndex])
+                        currentStartIndex = currentEndIndex + 1
+                        currentEndIndex = data.index("-")
+                        user = data[currentStartIndex:currentEndIndex]
+                        currentStartIndex = currentEndIndex + 1
+                        broker = data[currentStartIndex:]
+                        # TODO: next line
+                        if (stocks.stockAmount >= (stocks[stock][2]-stocks[stock][1]) and )
+                        add_transaction(user, broker, stocks['AAA'][0], 'AAA', 3)
+                        stocks['AAA'][1] -= 3
+                        stocks['AAA'][0] *= 1 + (.02 * 3)
+                        conn.sendall("GOLD".encode())  
+                    elif (data.decode()[:15] == "I want to sell "):
+                        add_transaction('Billy', 'Gubble', stocks['AAA'][0], 'AAA', -3)
+                        stocks['AAA'][1] += 3
+                        stocks['AAA'][0] /= 1 + (.02 * 3)
                         conn.sendall("GOLD".encode())
+                    # sell orders are recieved as 'I want to sell x amount of stock y at price z. User-Broker'
+                    # if the sell order is above buy value it will need a waiting list
             except KeyboardInterrupt:
                 print("Ended by user.")
 
@@ -45,13 +77,16 @@ def outputStreamAll():
     while True:
         if (time.time() >= checkTime):
             checkTime = (checkTime + 1) if time.time() == checkTime else (time.time()+1)
-            message = f"User cash: {readTotal("Billy")}\n"
+            # cost, stocks = readTotalStockFromUser("Billy", "AAA")
+            # message = f"User Billy spent: {cost}$ on {stocks} stocks from AAA\n"
+            valueOfStock = stocks["AAA"][0]* (stocks["AAA"][2]-stocks["AAA"][1])
+            message = f"Stock AAA is currently valued at {valueOfStock} with a PPS of {stocks['AAA'][0]}$"
             for conn in connections:
                 print(message)
                 conn.sendall(message.encode('utf-8'))
 
 file_path = './TradingServer/tradingDatabase.csv'
-fieldnames = ['timestamp', 'account_id', 'amount', 'type']
+fieldnames = ['timestamp', 'account_id', 'broker', 'cost', 'stock', 'count']
 
 def initialize_db():
     """Create the CSV file and write headers if it doesn't exist."""
@@ -62,32 +97,42 @@ def initialize_db():
     except FileExistsError:
         pass
 
-def add_transaction(account_id, amount, tx_type):
+def add_transaction(account_id, broker, cost, stockName, count):
     """Append a single transactional record safely."""
     initialize_db()
     record = {
         'timestamp': datetime.now().isoformat(),
         'account_id': account_id,
-        'amount': amount,
-        'type': tx_type
+        'broker': broker,
+        'cost': cost,
+        'stock': stockName,
+        'count': count
     }
     with open(file_path, 'a', newline='', encoding='utf-8') as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writerow(record)
 
-def readTotal(accountID):
+def readTotalStockFromUser(accountID, stock):
     """Read a single user's records safely."""
     initialize_db()
-    df = pd.read_csv(
+
+    chunks = []
+    # Read the file in blocks of 10,000 rows at a time
+    for chunk in pd.read_csv(
     file_path,
-    usecols=['account_id', 'amount'],  # Only load these two columns
-    index_col='account_id',             # Use the 'Date' column as the row index
-)
+    usecols=['account_id', 'cost', 'stock', 'count'], chunksize=10000):
+        if (not chunk.empty):
+            filtered_chunk = chunk[chunk['account_id'] == accountID]
+            filtered_chunk = chunk[chunk['stock'] == stock]
+            chunks.append(filtered_chunk)
+    
+    df = pd.concat(chunks, ignore_index=True) if chunks else pd.DataFrame()
     cash = 0
-    for i, row in df.iterrows():
-        if i == accountID:
-            cash += row['amount']
-    return cash
+    stockCount = 0
+    for i,row in df.iterrows():
+        cash += row['cost']
+        stockCount += row['count']
+    return cash, stockCount
 
 # alter to use socket to connect to the lp once built
 # add_transaction('t1001', 'acc_123', 150.75, 'CREDIT')
