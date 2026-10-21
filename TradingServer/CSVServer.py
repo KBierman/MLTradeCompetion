@@ -40,11 +40,43 @@ def connStream(conn, addr):
                             print(f"Connection to {addr} closed.")
                             connections.remove(conn)
                             break
-                    # buy orders are recieved as 'I want to buy x amount of stock y at price z. User-Broker'
+                    # buy orders are recieved as 'BUY: x shares of stock y at price z. User-Broker'
                     # if the buy order is below sell value it will need a waiting list
-                    if (data[:14] == "I want to buy "):
-                        currentEndIndex = data[14:].index(" ")
-                        stockAmount = float(data[14:currentEndIndex])
+                    print(data)
+                    if (data[:5] == "BUY: "):
+                        currentEndIndex = data.index(" shares")
+                        stockAmount = float(data[5:currentEndIndex])
+                        currentStartIndex = data.index("k") + 2
+                        currentEndIndex = data.index(" at")
+                        stock = data[currentStartIndex:currentEndIndex]
+                        currentStartIndex = data.index("ce") + 3
+                        currentEndIndex = data.index(".")+1
+                        price = float(data[currentStartIndex:currentEndIndex])
+                        currentStartIndex = currentEndIndex + 1
+                        currentEndIndex = data.index("-")+1
+                        user = data[currentStartIndex:currentEndIndex]
+                        currentStartIndex = currentEndIndex + 1
+                        broker = data[currentStartIndex:]
+                        # TODO: next line
+                        if (stocks.get(stock == None)):
+                            conn.sendall("STOCK NOT FOUND".encode())
+                        elif (stockAmount > (stocks[stock][2]-stocks[stock][1])):
+                            conn.sendall("NOT ENOUGH STOCKS -> CANCELED".encode())
+                        elif (price < stocks[stock][0]):
+                            # TODO: waiting list
+                            conn.sendall("NOT AT PRICE -> WAITING LIST".encode())
+                        else:
+                            if price > stocks[stock][0]:
+                                stocks[stock][0] = price
+                            else: 
+                                stocks[stock][0] *= 1 + (.02 * 3)
+                            add_transaction(user, broker, price, stock, stockAmount)
+                            conn.sendall("BOUGHT".encode())
+                    # sell orders are recieved as 'SELL: x shares of stock y at price z. User-Broker'
+                    # if the sell order is above buy value it will need a waiting list
+                    elif (data[:6] == "SELL: "):
+                        currentEndIndex = data.index(" shares")
+                        stockAmount = float(data[6:currentEndIndex])
                         currentStartIndex = data.index("k") + 2
                         currentEndIndex = data.index(" at")
                         stock = data[currentStartIndex:currentEndIndex]
@@ -56,19 +88,18 @@ def connStream(conn, addr):
                         user = data[currentStartIndex:currentEndIndex]
                         currentStartIndex = currentEndIndex + 1
                         broker = data[currentStartIndex:]
-                        # TODO: next line
-                        if (stocks.stockAmount >= (stocks[stock][2]-stocks[stock][1]) and )
-                        add_transaction(user, broker, stocks['AAA'][0], 'AAA', 3)
-                        stocks['AAA'][1] -= 3
-                        stocks['AAA'][0] *= 1 + (.02 * 3)
-                        conn.sendall("GOLD".encode())  
-                    elif (data.decode()[:15] == "I want to sell "):
-                        add_transaction('Billy', 'Gubble', stocks['AAA'][0], 'AAA', -3)
-                        stocks['AAA'][1] += 3
-                        stocks['AAA'][0] /= 1 + (.02 * 3)
-                        conn.sendall("GOLD".encode())
-                    # sell orders are recieved as 'I want to sell x amount of stock y at price z. User-Broker'
-                    # if the sell order is above buy value it will need a waiting list
+                        if (stocks.get(stock == None)):
+                            conn.sendall("STOCK NOT FOUND".encode())
+                        elif (price > stocks[stock][0]):
+                            # TODO: waiting list
+                            conn.sendall("NOT AT PRICE -> WAITING LIST".encode())
+                        else:
+                            if price < stocks[stock][0]:
+                                stocks[stock][0] = price
+                            else: 
+                                stocks[stock][0] /= 1 + (.02 * 3)
+                            add_transaction(user, broker, price, stock, stockAmount)
+                            conn.sendall("SOLD".encode())
             except KeyboardInterrupt:
                 print("Ended by user.")
 

@@ -16,3 +16,5 @@ with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
                 print(data.decode())
         except KeyboardInterrupt:
             print("\nProgram cancelled by user.")
+
+# TODO: test ui frameworks and create a socket bound ui that constantly updates to show what is going on within the server
