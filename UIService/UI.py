@@ -1,13 +1,12 @@
-import pyqtgraph as pg
-# get everything onto pyside6
 # startup is ml_project/Scripts/activate.bat
-from PySide6.QtCore import QTimer, QtGui
-from PyQt6 import QtGui, QtWidgets
+from PySide6 import QtGui, QtCore, QtWidgets
 import pyqtgraph as pg
 from random import randint
 import sys
 
-# 1. Create a custom GraphicsObject for the Candlesticks
+stocks = ["AAA", "AAB", "CTC", "VVV", "BBM", "MMK", "NVV"]
+competitors = ["User", "gef", "deede", "ejed", "ML-Supreme", "Bruh", "oooooo"]
+
 class CandlestickItem(pg.GraphicsObject):
     def __init__(self, data):
         """
@@ -17,6 +16,13 @@ class CandlestickItem(pg.GraphicsObject):
         super().__init__()
         self.data = data
         self.generatePicture()
+        
+    def setData(self, data):
+        """Update candle data and redraw the item."""
+        self.data = data
+        self.generatePicture()
+        self.prepareGeometryChange()
+        self.update()
 
     def generatePicture(self):
         # Pre-render the candlesticks to a QPicture for better performance
@@ -55,47 +61,175 @@ class CandlestickItem(pg.GraphicsObject):
         # Required by PyQtGraph to know the redraw boundaries
         return QtCore.QRectF(self.picture.boundingRect())
 
-
-# 2. Main Application Window setup
 class MainWindow(QtWidgets.QMainWindow):
     
     def __init__(self):
         super().__init__()
+        self.setWindowTitle("MLTrading Service")
+
+        central_widget = QtWidgets.QWidget()
+        self.setCentralWidget(central_widget)
+        mainLayout = QtWidgets.QVBoxLayout()
+        topLayout = QtWidgets.QHBoxLayout()
+        topLeftLayout = QtWidgets.QVBoxLayout()
+        topLeftLayout.setContentsMargins(10, 0, 20, 20)
+
+        self.scroll_area = QtWidgets.QScrollArea(self)
+        self.stockbox = QtWidgets.QWidget()
+        self.stockbox.setBaseSize(500,100)
+        self.topLeftButtonsLayout = QtWidgets.QHBoxLayout(self.stockbox)
+        self.topLeftButtonsLayout.setContentsMargins(0,0,0,0)
+        self.topLeftButtonsLayout.setSpacing(0)
+        self.topLeftButtonsLayout.setAlignment(QtCore.Qt.AlignmentFlag.AlignLeft)
+
+        topRightLayout = QtWidgets.QVBoxLayout()
+        topRightLayout.setContentsMargins(20, 0, 10, 20)
+
+        for stock in stocks:
+            btn = QtWidgets.QPushButton(stock)
+            btn.setMinimumHeight(40)
+            btn.clicked.connect(
+                lambda checked=False, s=stock: self.setButtonDown(s)
+            )
+            self.topLeftButtonsLayout.addWidget(btn)
+
+        self.scroll_area.setHorizontalScrollBarPolicy(
+            QtCore.Qt.ScrollBarPolicy.ScrollBarAsNeeded
+        )
+        self.scroll_area.setVerticalScrollBarPolicy(
+            QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
+
+        self.scroll_area.setWidget(self.stockbox)
+
+        topLeftLayout.addWidget(self.scroll_area)
 
         self.plot_graph = pg.PlotWidget()
-        self.setCentralWidget(self.plot_graph)
+        self.plot_graph.setLabel('left', 'Current Share Price', units='USD')
+        self.plot_graph.setLabel('bottom', 'Time', units='s')
 
         self.x = list(range(100))  # 100 time points
-        self.y = [randint(0,100) for _ in range(100)]  # 100 data points
-        data = [[randint(0,100) for _ in range(5)] for _ in range(100)]  # 100 candles
+        self.y = [randint(1,100) for _ in range(100)]  # 100 data points
+        self.data = self.make_candles() # 100 candles
 
         self.plot_graph.setBackground('w')
 
         pen = pg.mkPen(color=(255, 0, 0))
         self.data_line =  self.plot_graph.plot(self.x, self.y, pen=pen)
-        self.candle_item = CandlestickItem(data)
+        self.candle_item = CandlestickItem(self.data)
         self.plot_graph.addItem(self.candle_item)
 
-        self.timer = QTimer()
+        topLeftLayout.addWidget(self.plot_graph)
+
+        self.timer = QtCore.QTimer()
         self.timer.setInterval(50)
         self.timer.timeout.connect(self.update_plot_data)
+
+        self.button = QtWidgets.QPushButton("Pause Graph")
+        self.button.setStyleSheet("padding: 10px; font-size: 14px;")
+        self.button.clicked.connect(self.pauseGraph)
+        topLeftLayout.addWidget(self.button)
+
+        topLayout.addLayout(topLeftLayout)
+
+        self.label = QtWidgets.QLabel("Leaderboard")
+        self.label.setMinimumHeight(40)
+        self.label.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+        topRightLayout.addWidget(self.label)
+
+        self.box = QtWidgets.QWidget()
+        self.box.setBaseSize(400,900)
+        topRightLeaderboardLayout = QtWidgets.QVBoxLayout(self.box)
+
+        for i in range(len(competitors)):
+            row = QtWidgets.QWidget()
+            row.setMinimumWidth(200)
+            row.setMinimumHeight(30)
+            rowLayout = QtWidgets.QHBoxLayout(row)
+            labelIndex = QtWidgets.QLabel(str(i))
+            labelIndex.setMinimumHeight(40)
+            labelIndex.setMinimumWidth(20)
+            rowLayout.addWidget(labelIndex)
+            labelImage = QtWidgets.QLabel("TBD")
+            labelImage.setMinimumHeight(40)
+            rowLayout.addWidget(labelImage)
+            labelName = QtWidgets.QLabel(competitors[i])
+            labelName.setMinimumHeight(40)
+            rowLayout.addWidget(labelName)
+            rowLayout.addStretch(1)
+            topRightLeaderboardLayout.addWidget(row)
+
+        self.scrollLeaderboard = QtWidgets.QScrollArea(self)
+        
+        self.scrollLeaderboard.setHorizontalScrollBarPolicy(
+            QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
+        self.scrollLeaderboard.setVerticalScrollBarPolicy(
+            QtCore.Qt.ScrollBarPolicy.ScrollBarAsNeeded
+        )
+
+        self.scrollLeaderboard.setWidget(self.box)
+        topRightLayout.addWidget(self.scrollLeaderboard)
+
+        topLayout.addLayout(topRightLayout)
+
+        mainLayout.addLayout(topLayout)
+        central_widget.setLayout(mainLayout)
+
         self.timer.start()
 
+    def setButtonDown(self, name):
+        widgets = self.stockbox.findChildren(QtWidgets.QPushButton)
+        for widg in widgets:
+            widg.setDisabled(widg.text() == name)
+
+
+    def pauseGraph(self):
+        if self.timer.isActive():
+            self.timer.stop()
+            self.button.setText("Resume Graph")
+        else:
+            self.timer.start()
+            self.button.setText("Pause Graph")
+
+    def make_candle(self):
+        open_val = self.y[98]
+        close_val = self.y[99]
+
+        low_val = min(open_val, close_val) - randint(1, 10)
+        if low_val <= 0: 
+            low_val = 1
+        high_val = max(open_val, close_val) + randint(1, 10)
+        
+        return (self.x[99], open_val, close_val, low_val, high_val)
+
+    def make_candles(self):
+        outputData = []
+        for i in range(len(self.x)):
+            if i-1 == -1:
+                open_val = 45
+                close_val = 55
+            else:
+                open_val = self.y[i-1]
+                close_val = self.y[i]
+
+            low_val = min(open_val, close_val) - randint(1, 10)
+            if low_val <= 0: 
+                low_val = 1
+            high_val = max(open_val, close_val) + randint(1, 10)
+            outputData.append([self.x[i], open_val, close_val, low_val, high_val])
+        return outputData
+
     def update_plot_data(self):
+        next_x = self.x[-1] + 1
 
-        self.x = self.x[1:]  # Remove the first y element.
-        self.x.append(self.x[-1] + 1)  # Add a new value 1 higher than the last.
+        self.x = self.x[1:] + [next_x]
+        self.y = self.y[1:] + [randint(1, 100)]
 
-        self.y = self.y[1:]  # Remove the first
-        self.y.append( randint(0,100))  # Add a new random value.
+        self.data = self.data[1:] + [self.make_candle()]
 
-        data = data[1:]
-        data.append([randint(0,100) for _ in range(5)])
-
-        self.data_line.setData(self.x, self.y)  # Update the data.
-        self.candle_item = CandlestickItem(data)
-        self.plot_graph.addItem(self.candle_item)
-
+        self.data_line.setData(self.x, self.y)
+        self.candle_item.setData(self.data)
 
 if __name__ == '__main__':
     import sys
