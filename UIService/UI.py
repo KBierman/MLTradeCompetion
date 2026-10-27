@@ -70,7 +70,11 @@ class MainWindow(QtWidgets.QMainWindow):
         central_widget = QtWidgets.QWidget()
         self.setCentralWidget(central_widget)
         mainLayout = QtWidgets.QVBoxLayout()
+
+        # top half
         topLayout = QtWidgets.QHBoxLayout()
+
+        # top left is the stock candle view and selection buttons
         topLeftLayout = QtWidgets.QVBoxLayout()
         topLeftLayout.setContentsMargins(10, 0, 20, 20)
 
@@ -121,6 +125,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         topLeftLayout.addWidget(self.plot_graph)
 
+        # TODO: swap to on LP server pulse
         self.timer = QtCore.QTimer()
         self.timer.setInterval(50)
         self.timer.timeout.connect(self.update_plot_data)
@@ -132,6 +137,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         topLayout.addLayout(topLeftLayout)
 
+        # top right is the leaderboard (pulled from server or lp?)
         self.label = QtWidgets.QLabel("Leaderboard")
         self.label.setMinimumHeight(40)
         self.label.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
@@ -174,6 +180,91 @@ class MainWindow(QtWidgets.QMainWindow):
         topLayout.addLayout(topRightLayout)
 
         mainLayout.addLayout(topLayout)
+
+        # Bottom half       
+        bottomLayout = QtWidgets.QHBoxLayout()
+
+        # bottom left is the inputs for buying and selling
+        bottomLeftLayout = QtWidgets.QVBoxLayout()
+
+        self.labelBuy = QtWidgets.QLabel("BUY:")
+        self.labelBuy.setMinimumHeight(20)
+        self.labelBuy.setAlignment(QtCore.Qt.AlignmentFlag.AlignLeft)
+
+        bottomLeftLayout.addWidget(self.labelBuy)
+        bottomLeftBuyLayout = QtWidgets.QHBoxLayout()
+
+        self.enterBuyShares = QtWidgets.QLineEdit("10")
+        self.enterBuyShares.setValidator(QtGui.QIntValidator(0, 999999, self.enterBuyShares))
+        self.enterBuyShares.setMaximumHeight(25)
+        self.enterBuyShares.setMaximumWidth(60)
+        bottomLeftBuyLayout.addWidget(self.enterBuyShares)
+        self.enterBuyText = QtWidgets.QLabel(" shares at price $")
+        self.enterBuyText.setMinimumHeight(10)
+        self.enterBuyText.setMaximumWidth(120)
+        bottomLeftBuyLayout.addWidget(self.enterBuyText)
+        self.enterBuyPrice = QtWidgets.QLineEdit("100")
+        self.enterBuyPrice.setValidator(QtGui.QIntValidator(0, 999999, self.enterBuyPrice))
+        self.enterBuyPrice.setMaximumHeight(25)
+        self.enterBuyPrice.setMaximumWidth(60)
+        bottomLeftBuyLayout.addWidget(self.enterBuyPrice)
+        self.enterBuyPrice.setAlignment(QtCore.Qt.AlignmentFlag.AlignLeft)
+        self.buyButton = QtWidgets.QPushButton("BUY")
+        self.buyButton.setMinimumHeight(25)
+        bottomLeftBuyLayout.addWidget(self.buyButton)
+        bottomLeftBuyLayout.addStretch(1)
+
+        bottomLeftLayout.addLayout(bottomLeftBuyLayout)
+        
+        self.labelSell = QtWidgets.QLabel("SELL:")
+        self.labelSell.setMinimumHeight(20)
+        self.labelSell.setAlignment(QtCore.Qt.AlignmentFlag.AlignLeft)
+
+        bottomLeftLayout.addWidget(self.labelSell)
+        bottomLeftSellLayout = QtWidgets.QHBoxLayout()
+
+        self.enterSellShares = QtWidgets.QLineEdit("10")
+        self.enterSellShares.setValidator(QtGui.QIntValidator(0, 999999, self.enterSellShares))
+        self.enterSellShares.setMaximumHeight(25)
+        self.enterSellShares.setMaximumWidth(60)
+        bottomLeftSellLayout.addWidget(self.enterSellShares)
+        self.enterSellText = QtWidgets.QLabel(" shares at price $")
+        self.enterSellText.setMinimumHeight(10)
+        self.enterSellText.setMaximumWidth(120)
+        bottomLeftSellLayout.addWidget(self.enterSellText)
+        self.enterSellPrice = QtWidgets.QLineEdit("100")
+        self.enterSellPrice.setValidator(QtGui.QIntValidator(0, 999999, self.enterSellPrice))
+        self.enterSellPrice.setMaximumHeight(25)
+        self.enterSellPrice.setMaximumWidth(60)
+        bottomLeftSellLayout.addWidget(self.enterSellPrice)
+        self.enterSellPrice.setAlignment(QtCore.Qt.AlignmentFlag.AlignLeft)
+        self.sellButton = QtWidgets.QPushButton("SELL")
+        self.sellButton.setMinimumHeight(25)
+        bottomLeftSellLayout.addWidget(self.sellButton)
+        bottomLeftSellLayout.addStretch(1)
+
+        bottomLeftLayout.addLayout(bottomLeftSellLayout)
+        bottomLayout.addLayout(bottomLeftLayout)
+
+        # bottom right is the tabled total payout for the current stock at the current input price
+        # | order               | total shares | total payout at current price |
+        bottomRightLayout = QtWidgets.QVBoxLayout()
+
+        self.orderTable = QtWidgets.QTableWidget(2,3)
+        self.orderTable.setMinimumWidth(600)
+
+        self.orderTable.setHorizontalHeaderLabels(["Orders", "Shares", "Payout"])
+        self.orderTable.setColumnWidth(0, 300)
+        self.orderTable.setColumnWidth(1, 100)
+        self.orderTable.setColumnWidth(2, 160)
+        self.orderTable.setItem(1,0,QtWidgets.QTableWidgetItem("Total"))
+        self.orderTable.setItem(1,1,QtWidgets.QTableWidgetItem("0"))
+        self.orderTable.setItem(1,2,QtWidgets.QTableWidgetItem("0"))
+        bottomRightLayout.addWidget(self.orderTable)
+        bottomLayout.addLayout(bottomRightLayout)
+        bottomLayout.addStretch(1)
+
+        mainLayout.addLayout(bottomLayout)
         central_widget.setLayout(mainLayout)
 
         self.timer.start()
