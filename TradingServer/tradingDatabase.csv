@@ -24,3 +24,9 @@ timestamp,account_id,broker,cost,stock,count
 2026-10-21T09:26:03.770794, Squid,Griggle,200.0,AAA,3.0
 2026-10-21T09:26:08.624717,Squid-,riggle,200.0,AAA,4.0
 2026-10-21T09:26:08.703531,Squid-,riggle,200.0,AAA,4.0
+2026-10-29T15:03:24.548925,Squid-,riggle,200.0,AAA,4.0
+2026-10-29T15:04:15.815821,Squid-,riggle,200.0,AAA,4.0
+2026-10-29T15:05:20.944299,Squid-,riggle,200.0,AAA,4.0
+2026-10-29T15:05:21.097929,Squid-,riggle,200.0,AAA,4.0
+2026-10-29T15:05:31.897762, Squid,Griggle,200.0,AAA,3.0
+2026-10-29T15:05:32.080541, Squid,GriggleSELL: 3 shares of stock AAA at price 200. Squid-Griggle,200.0,AAA,3.0

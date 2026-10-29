@@ -111,7 +111,7 @@ def outputStreamAll():
             # cost, stocks = readTotalStockFromUser("Billy", "AAA")
             # message = f"User Billy spent: {cost}$ on {stocks} stocks from AAA\n"
             valueOfStock = stocks["AAA"][0]* (stocks["AAA"][2]-stocks["AAA"][1])
-            message = f"Stock AAA is currently valued at {valueOfStock} with a PPS of {stocks['AAA'][0]}$"
+            message = f"AAA {valueOfStock} {stocks['AAA'][0]} {time.time()}"
             for conn in connections:
                 print(message)
                 conn.sendall(message.encode('utf-8'))

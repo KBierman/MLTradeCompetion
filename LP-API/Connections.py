@@ -1,25 +1,40 @@
-import FastAPI
+import fastapi
 import Data
 import socket
+import uvicorn
 
-app = FastAPI()
-server = socket.empty()
+app = fastapi.FastAPI()
+server = None
+class Connections:
+    def __init__(self, Server):
+        global server
+        server = Server
+        print(f"Launching server on http://{"127.0.0.1"}:{8080}")
+        uvicorn.run(app, host="127.0.0.1", port=8080)
 
-def Connections(Server):
-    server = Server
+    @app.get("/")
+    def getInfo():
+        return {"about": "This is an API for the world's best trading broker: Griggle"}
 
-@app.get("/")
-def getInfo():
-    return {"about": "This is an API for the world's best trading broker: Griggle"}
+    @app.get("/stockData/")
+    def readData():
+        return {"data": Data.getDayData()}
 
-@app.get("/stockData/")
-def readData():
-    return Data.GetData()
+    @app.get("/stockData/:stockName")
+    def readMoreData(stockName: str):
+        return {"data": Data.getDayData(stockName)}
 
-@app.get("/stockData/:stockName")
-def readMoreData(stockName: str):
-    return Data.GetData(stockName)
-
-@app.post("/request/:requestString")
-def readMoreData(requestString: str):
-    server.sendAll(requestString)
+    @app.post("/request/:requestString")
+    def readMoreData(requestString: str):
+        global server
+        if server is not None:
+            server.sendall(requestString.encode())
+            try:
+                data = server.recv(1024).decode()
+            except ConnectionResetError:
+                    server.close()
+                    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                    notConnected = True
+                    con = Connections(server)
+            return {"data": data}
+        return {"data": "No connection to database."}
