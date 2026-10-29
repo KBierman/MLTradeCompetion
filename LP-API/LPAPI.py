@@ -1,9 +1,12 @@
 import socket
 import keyboard
+import Data 
+import Connections
 HOST = '127.0.0.1'               # Symbolic name meaning all available interfaces
 PORT = 50007              # Arbitrary non-privileged port
 with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
         print(f"[CLIENT] Connecting to {HOST}:{PORT}...")
+        con = Connections(server)
         # Connect to the server
         notConnected = True
         while True:
@@ -28,9 +31,10 @@ with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
                                 server.close()
                                 server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
                                 notConnected = True
+                                con = Connections(server)
                                 break
                         if not data: break
-                        print(data)
+                        Data.appendToData(data)
                     except TimeoutError:
                         pass
             except KeyboardInterrupt:
