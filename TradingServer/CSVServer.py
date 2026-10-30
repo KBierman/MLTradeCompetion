@@ -5,8 +5,9 @@ import time
 import threading
 import pandas as pd
 
-HOST = '127.0.0.1'    # The remote host
+HOST = '127.0.0.1' 
 PORT = 50007
+SCREAMINGPORT = 39393
 # name: [current PPU, current U unsold, U max]
 stocks = dict({'AAA':[139, 139994,2000000]})
 connections = []
@@ -14,9 +15,7 @@ addresses = []
 checkTime = time.time()
 def startup():
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
-        # Bind the socket to the address and port
         server.bind((HOST, PORT))
-        # Listen for incoming connections
         server.listen()
         print(f"[SERVER] Listening on {HOST}:{PORT}...")        
         threading.Thread(target=outputStreamAll, args=(), kwargs={}).start()
@@ -24,8 +23,6 @@ def startup():
             conn, addr = server.accept()
             if (conn != ""):
                 print(f"New Connection to {addr}\n")
-                connections.append(conn)
-                addresses.append(addr)
                 threading.Thread(target=connStream, args=(conn,addr,), kwargs={}).start()
 
 
@@ -100,21 +97,42 @@ def connStream(conn, addr):
                                 stocks[stock][0] /= 1 + (.02 * 3)
                             add_transaction(user, broker, price, stock, stockAmount)
                             conn.sendall("SOLD".encode())
+                    elif (data[:6] == "FIND: "):
+                        stock = data[6:]
+                        if stocks.get(stock) is not None:
+                            conn.sendall((stock.join([str(item) for item in stocks[stock]])).encode())
+                        else:
+                            conn.sendall(f"{stock} not found".encode())
             except KeyboardInterrupt:
                 print("Ended by user.")
 
 def outputStreamAll():
     global checkTime
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
+        # Bind the socket to the address and port
+        server.bind((HOST, SCREAMINGPORT))
+        # Listen for incoming connections
+        server.listen()
+        print(f"[SERVER] Listening on {HOST}:{SCREAMINGPORT}...")
+        threading.Thread(target=outputListener, args=(server,), kwargs={}).start()
+        while True:
+            if (time.time() >= checkTime):
+                checkTime = (checkTime + 1) if time.time() == checkTime else (time.time()+1)
+                # cost, stocks = readTotalStockFromUser("Billy", "AAA")
+                # message = f"User Billy spent: {cost}$ on {stocks} stocks from AAA\n"
+                valueOfStock = stocks["AAA"][0]* (stocks["AAA"][2]-stocks["AAA"][1])
+                message = f"AAA {valueOfStock} {stocks['AAA'][0]} {time.time()}"
+                for conn in connections:
+                    print(message)
+                    conn.sendall(message.encode('utf-8'))
+
+def outputListener(server):
     while True:
-        if (time.time() >= checkTime):
-            checkTime = (checkTime + 1) if time.time() == checkTime else (time.time()+1)
-            # cost, stocks = readTotalStockFromUser("Billy", "AAA")
-            # message = f"User Billy spent: {cost}$ on {stocks} stocks from AAA\n"
-            valueOfStock = stocks["AAA"][0]* (stocks["AAA"][2]-stocks["AAA"][1])
-            message = f"AAA {valueOfStock} {stocks['AAA'][0]} {time.time()}"
-            for conn in connections:
-                print(message)
-                conn.sendall(message.encode('utf-8'))
+        conn, addr = server.accept()
+        if (conn != ""):
+            print(f"New Connection to {addr}\n")
+            connections.append(conn)
+            addresses.append(addr)
 
 file_path = './TradingServer/tradingDatabase.csv'
 fieldnames = ['timestamp', 'account_id', 'broker', 'cost', 'stock', 'count']
@@ -165,9 +183,6 @@ def readTotalStockFromUser(accountID, stock):
         stockCount += row['count']
     return cash, stockCount
 
-# alter to use socket to connect to the lp once built
-# add_transaction('t1001', 'acc_123', 150.75, 'CREDIT')
-
 # constantly hold database output in memory and spit out ticks of current data
 #   use a run up dataset to init for testing or use a starter with 0 purchases and using the estimated cost
 # take in trade, verify compliance and purchase, then accept and async another thread to print reciept at micosecond timing
@@ -175,4 +190,3 @@ def readTotalStockFromUser(accountID, stock):
 #   find all compliance and finance data for reciepts so that it can create a tax viable form if needed through the OLAP
 
 startup()
-# print(readTotal("Billy"))

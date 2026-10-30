@@ -4,16 +4,15 @@ longTermData = {}
 def appendToData(input):
     if input is not None:
         try:
-            # improper parsing going name miss miss all
             name = input[:3]
-            movingIndex = input[3:].index(' ') + 3
+            movingIndex = input[4:].index(' ') + 4
             tickVal = input[4:movingIndex]
-            endIndex = input[movingIndex:].index(' ') + movingIndex
-            tickPrice = input[movingIndex:endIndex]
-            tickTime = input[endIndex:]
+            endIndex = input[movingIndex +1:].index(' ') + movingIndex+1
+            tickPrice = input[movingIndex+1:endIndex]
+            tickTime = input[endIndex+1:]
         except:
             return "ERROR"
-    # message = f"AAA {valueOfStock} {stocks['AAA'][0]} {time.time()} {end}"
+    # message = f"{stock} {valueOfStock} {stocks['AAA'][0]} {time.time()} {end}"
     # add data to day format {stock: [tick, tick, tick]}
     # check if its a day end - if so move day to long term data
     if dayData.get(name) is not None:
@@ -27,7 +26,7 @@ def appendToData(input):
         dayData[name] = []
     print(f"{name} {tickVal} {tickPrice} {tickTime}")
 
-def getDayData():
+def getAllDayData():
     return dayData
 
 def getDayData(stock):
@@ -35,10 +34,14 @@ def getDayData(stock):
         return dayData[stock]
     return {stock: "No data found"}
 
-def getLongData():
+def getAllLongData():
     return longTermData
 
 def getLongData(stock):
     if (longTermData[stock]):
         return longTermData[stock]
     return {stock: "No data found"}
+
+def setServer(Server):
+    global server 
+    server = Server

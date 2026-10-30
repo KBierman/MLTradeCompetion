@@ -16,20 +16,29 @@ class Connections:
     def getInfo():
         return {"about": "This is an API for the world's best trading broker: Griggle"}
 
+    @app.get("/stockData/today/")
+    def readData():
+        return {"data": Data.getAllDayData()}
+
+    @app.get("/stockData/today/:stockName")
+    def readMoreData(stockName: str):
+        return {"data": Data.getDayData(stockName)}
+
     @app.get("/stockData/")
     def readData():
-        return {"data": Data.getDayData()}
+        return {"data": Data.getAllLongData()}
 
     @app.get("/stockData/:stockName")
     def readMoreData(stockName: str):
-        return {"data": Data.getDayData(stockName)}
+        return {"data": Data.getLongData(stockName)}
 
     @app.post("/request/:requestString")
     def readMoreData(requestString: str):
         global server
         if server is not None:
-            server.sendall(requestString.encode())
+            server.sendall(("FIND: " + requestString).encode())
             try:
+                print("Its looking")
                 data = server.recv(1024).decode()
             except ConnectionResetError:
                     server.close()
