@@ -3,9 +3,12 @@ from PySide6 import QtGui, QtCore, QtWidgets
 import pyqtgraph as pg
 from random import randint
 import sys
+import urllib.request
 
 stocks = ["AAA", "AAB", "CTC", "VVV", "BBM", "MMK", "NVV"]
 competitors = ["User", "gef", "deede", "ejed", "ML-Supreme", "Bruh", "oooooo"]
+host = "127.0.0.1"
+port = "8080"
 
 class CandlestickItem(pg.GraphicsObject):
     def __init__(self, data):
@@ -324,6 +327,23 @@ class MainWindow(QtWidgets.QMainWindow):
 
 if __name__ == '__main__':
     import sys
+    # check if the api is up otherwise err
+    with urllib.request.urlopen(f"http://{host}:{port}/") as response:
+        # 2. Check the HTTP status code
+        print(f"Status Code: {response.status}")
+
+        # 3. Read and decode the body content
+        html_content = response.read().decode('utf-8')
+        print(html_content)
+    # get the stocks and competitors
+    with urllib.request.urlopen(f"http://{host}:{port}/init/") as response:
+            # 2. Check the HTTP status code
+            print(f"Status Code: {response.status}")
+    
+            # 3. Read and decode the body content
+            html_content = response.read().decode('utf-8')
+            print(html_content)
+    # set current view to first stock and get all previous data
     app = QtWidgets.QApplication(sys.argv)
     window = MainWindow()
     window.show()

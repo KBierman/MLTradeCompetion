@@ -15,6 +15,10 @@ class Connections:
     @app.get("/")
     def getInfo():
         return {"about": "This is an API for the world's best trading broker: Griggle"}
+    
+    @app.get("/init/")
+    def getInfo():
+        return {"data": list(Data.dayData.keys())}
 
     @app.get("/stockData/today/")
     def readData():

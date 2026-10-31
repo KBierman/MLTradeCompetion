@@ -35,7 +35,6 @@ def connStream(conn, addr):
                         data = conn.recv(1024).decode()
                     except ConnectionResetError:
                             print(f"Connection to {addr} closed.")
-                            connections.remove(conn)
                             break
                     # buy orders are recieved as 'BUY: x shares of stock y at price z. User-Broker'
                     # if the buy order is below sell value it will need a waiting list
