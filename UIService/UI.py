@@ -131,12 +131,12 @@ class MainWindow(QtWidgets.QMainWindow):
                         print(htmlContent)
                         try:
                             infoJson = json.loads(htmlContent)
-                            self.x = [1]
-                            self.y = [1]
-                            self.data = [[1,1,1,1,1]]
+                            self.x = []
+                            self.y = []
+                            self.data = []
                             for point in infoJson["data"]:
-                                self.x += point[0]
-                                self.y += point[2]
+                                self.x.append(point[0])
+                                self.y.append(point[2])
                                 self.data.append(self.make_candle())
                         except:
                             print("Error in loading json.")
@@ -160,6 +160,18 @@ class MainWindow(QtWidgets.QMainWindow):
         self.data_line =  self.plot_graph.plot(self.x, self.y, pen=pen)
         self.candle_item = CandlestickItem(self.data)
         self.plot_graph.addItem(self.candle_item)
+        self.scatter = pg.ScatterPlotItem(
+            self.x, 
+            self.y, 
+            size=15, 
+            brush='b',
+            hoverable=True,             # Enables hover tracking
+            hoverSymbol='o',           # Changes symbol on hover
+            hoverSize=20,              # Enlarges the point
+            hoverBrush='r',            # Changes color to red
+            hoverPen=pg.mkPen('w', width=2)
+        )
+        self.plot_graph.addItem(self.scatter)
 
         topLeftLayout.addWidget(self.plot_graph)
         self.timer = QtCore.QTimer()

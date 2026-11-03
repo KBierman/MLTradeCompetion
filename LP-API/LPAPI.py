@@ -25,6 +25,11 @@ def startup():
                                     server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
                                     notConnected = True
                                     break
+                            except ConnectionAbortedError:
+                                    server.close()
+                                    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                                    notConnected = True
+                                    break
                     except ConnectionRefusedError:
                         pass
 

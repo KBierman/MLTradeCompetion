@@ -30,3 +30,9 @@ timestamp,account_id,broker,cost,stock,count
 2026-10-29T15:05:21.097929,Squid-,riggle,200.0,AAA,4.0
 2026-10-29T15:05:31.897762, Squid,Griggle,200.0,AAA,3.0
 2026-10-29T15:05:32.080541, Squid,GriggleSELL: 3 shares of stock AAA at price 200. Squid-Griggle,200.0,AAA,3.0
+2026-11-03T10:01:39.096656, User,Broker,139.0,AAA,11.0
+2026-11-03T10:13:18.947908, User-,roker,139.0,AAA,10.0
+2026-11-03T10:14:04.007837, User,Broker,147.34,AAA,10.0
+2026-11-03T10:14:46.795334, User-,roker,139.0,AAA,10.0
+2026-11-03T10:14:49.946147, User,Broker,147.34,AAA,10.0
+2026-11-03T10:14:53.411410, User-,roker,139.0,AAA,10.0

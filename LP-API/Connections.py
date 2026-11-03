@@ -36,6 +36,44 @@ class Connections:
     def readMoreData(stockName: str):
         return {"data": Data.getLongData(stockName)}
 
+#   buy orders are recieved as 'BUY: x shares of stock y at price z~ User-Broker'
+
+    @app.post("/sell/:requestString")
+    def readMoreData(requestString: str):
+        if "SELL: " in requestString:
+            global server
+            if server is not None:
+                server.sendall(requestString.encode())
+                try:
+                    print("Its looking")
+                    data = server.recv(1024).decode()
+                except ConnectionResetError:
+                        server.close()
+                        server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                        notConnected = True
+                        con = Connections(server)
+                return {"data": data}
+            return {"data": "No connection to database."}
+        return {"data": "Improper formatting."}
+    
+    @app.post("/buy/:requestString")
+    def readMoreData(requestString: str):
+        if "BUY: " in requestString:
+            global server
+            if server is not None:
+                server.sendall(requestString.encode())
+                try:
+                    print("Its looking")
+                    data = server.recv(1024).decode()
+                except ConnectionResetError:
+                        server.close()
+                        server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                        notConnected = True
+                        con = Connections(server)
+                return {"data": data}
+            return {"data": "No connection to database."}
+        return {"data": "Improper formatting."}
+
     @app.post("/request/:requestString")
     def readMoreData(requestString: str):
         global server

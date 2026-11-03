@@ -36,7 +36,7 @@ def connStream(conn, addr):
                     except ConnectionResetError:
                             print(f"Connection to {addr} closed.")
                             break
-                    # buy orders are recieved as 'BUY: x shares of stock y at price z. User-Broker'
+                    # buy orders are recieved as 'BUY: x shares of stock y at price z~ User-Broker'
                     # if the buy order is below sell value it will need a waiting list
                     print(data)
                     if (data[:5] == "BUY: "):
@@ -46,7 +46,7 @@ def connStream(conn, addr):
                         currentEndIndex = data.index(" at")
                         stock = data[currentStartIndex:currentEndIndex]
                         currentStartIndex = data.index("ce") + 3
-                        currentEndIndex = data.index(".")+1
+                        currentEndIndex = data.index("~")
                         price = float(data[currentStartIndex:currentEndIndex])
                         currentStartIndex = currentEndIndex + 1
                         currentEndIndex = data.index("-")+1
@@ -68,7 +68,7 @@ def connStream(conn, addr):
                                 stocks[stock][0] *= 1 + (.02 * 3)
                             add_transaction(user, broker, price, stock, stockAmount)
                             conn.sendall("BOUGHT".encode())
-                    # sell orders are recieved as 'SELL: x shares of stock y at price z. User-Broker'
+                    # sell orders are recieved as 'SELL: x shares of stock y at price z~ User-Broker'
                     # if the sell order is above buy value it will need a waiting list
                     elif (data[:6] == "SELL: "):
                         currentEndIndex = data.index(" shares")
@@ -77,7 +77,7 @@ def connStream(conn, addr):
                         currentEndIndex = data.index(" at")
                         stock = data[currentStartIndex:currentEndIndex]
                         currentStartIndex = data.index("ce") + 3
-                        currentEndIndex = data.index(".")
+                        currentEndIndex = data.index("~")
                         price = float(data[currentStartIndex:currentEndIndex])
                         currentStartIndex = currentEndIndex + 1
                         currentEndIndex = data.index("-")
