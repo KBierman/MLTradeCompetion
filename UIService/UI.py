@@ -3,6 +3,7 @@ from PySide6 import QtGui, QtCore, QtWidgets
 import pyqtgraph as pg
 from random import randint
 import sys
+import json
 import urllib.request
 
 stocks = ["AAA", "AAB", "CTC", "VVV", "BBM", "MMK", "NVV"]
@@ -18,14 +19,16 @@ class CandlestickItem(pg.GraphicsObject):
         """
         super().__init__()
         self.data = data
-        self.generatePicture()
+        if len(self.data) > 0: 
+            self.generatePicture()
         
     def setData(self, data):
         """Update candle data and redraw the item."""
         self.data = data
-        self.generatePicture()
-        self.prepareGeometryChange()
-        self.update()
+        if len(self.data) > 0: 
+            self.generatePicture()
+            self.prepareGeometryChange()
+            self.update()
 
     def generatePicture(self):
         # Pre-render the candlesticks to a QPicture for better performance
@@ -65,6 +68,7 @@ class CandlestickItem(pg.GraphicsObject):
         return QtCore.QRectF(self.picture.boundingRect())
 
 class MainWindow(QtWidgets.QMainWindow):
+    viewStock = ""
     
     def __init__(self):
         super().__init__()
@@ -92,8 +96,12 @@ class MainWindow(QtWidgets.QMainWindow):
         topRightLayout = QtWidgets.QVBoxLayout()
         topRightLayout.setContentsMargins(20, 0, 10, 20)
 
-        for stock in stocks:
+        for i, stock in enumerate(stocks):
             btn = QtWidgets.QPushButton(stock)
+            if i == 0:
+                btn.setDisabled(True)
+                self.viewStock = stock
+                print(self.viewStock)
             btn.setMinimumHeight(40)
             btn.clicked.connect(
                 lambda checked=False, s=stock: self.setButtonDown(s)
@@ -115,9 +123,36 @@ class MainWindow(QtWidgets.QMainWindow):
         self.plot_graph.setLabel('left', 'Current Share Price', units='USD')
         self.plot_graph.setLabel('bottom', 'Time', units='s')
 
-        self.x = list(range(100))  # 100 time points
-        self.y = [randint(1,100) for _ in range(100)]  # 100 data points
-        self.data = self.make_candles() # 100 candles
+        try:
+            with urllib.request.urlopen(f"http://{host}:{port}/stockData/today/:stockName?stockName={stock}") as response:
+                    print(f"Status Code: {response.status}")
+                    if response.status == 200:
+                        htmlContent = response.read().decode('utf-8')
+                        print(htmlContent)
+                        try:
+                            infoJson = json.loads(htmlContent)
+                            self.x = [1]
+                            self.y = [1]
+                            self.data = [[1,1,1,1,1]]
+                            for point in infoJson["data"]:
+                                self.x += point[0]
+                                self.y += point[2]
+                                self.data.append(self.make_candle())
+                        except:
+                            print("Error in loading json.")
+                            self.x = [1]
+                            self.y = [1]
+                            self.data = [[1,1,1,1,1]]
+                    else:
+                        print("Failure to connect")
+                        self.x = [1]
+                        self.y = [1]
+                        self.data = [[1,1,1,1,1]]
+        except:
+            print("API REFUSED CONNECTION")
+            self.x = list(range(100))  # 100 time points
+            self.y = [randint(1,100) for _ in range(100)]  # 100 data points
+            self.data = self.make_candles() # 100 candles
 
         self.plot_graph.setBackground('w')
 
@@ -127,16 +162,10 @@ class MainWindow(QtWidgets.QMainWindow):
         self.plot_graph.addItem(self.candle_item)
 
         topLeftLayout.addWidget(self.plot_graph)
-
-        # TODO: swap to on LP server pulse
         self.timer = QtCore.QTimer()
-        self.timer.setInterval(50)
+        self.timer.setInterval(1000)
         self.timer.timeout.connect(self.update_plot_data)
 
-        self.button = QtWidgets.QPushButton("Pause Graph")
-        self.button.setStyleSheet("padding: 10px; font-size: 14px;")
-        self.button.clicked.connect(self.pauseGraph)
-        topLeftLayout.addWidget(self.button)
 
         topLayout.addLayout(topLeftLayout)
 
@@ -277,25 +306,16 @@ class MainWindow(QtWidgets.QMainWindow):
         for widg in widgets:
             widg.setDisabled(widg.text() == name)
 
-
-    def pauseGraph(self):
-        if self.timer.isActive():
-            self.timer.stop()
-            self.button.setText("Resume Graph")
-        else:
-            self.timer.start()
-            self.button.setText("Pause Graph")
-
     def make_candle(self):
-        open_val = self.y[98]
-        close_val = self.y[99]
+        open_val = self.y[-2] if len(self.y) > 2 else 100
+        close_val = self.y[-1] if len(self.y) > 1 else 0
 
         low_val = min(open_val, close_val) - randint(1, 10)
         if low_val <= 0: 
             low_val = 1
         high_val = max(open_val, close_val) + randint(1, 10)
         
-        return (self.x[99], open_val, close_val, low_val, high_val)
+        return (self.x[-1], open_val, close_val, low_val, high_val)
 
     def make_candles(self):
         outputData = []
@@ -314,35 +334,61 @@ class MainWindow(QtWidgets.QMainWindow):
             outputData.append([self.x[i], open_val, close_val, low_val, high_val])
         return outputData
 
+# name: [value, price, time]
+
     def update_plot_data(self):
-        next_x = self.x[-1] + 1
-
-        self.x = self.x[1:] + [next_x]
-        self.y = self.y[1:] + [randint(1, 100)]
-
-        self.data = self.data[1:] + [self.make_candle()]
-
-        self.data_line.setData(self.x, self.y)
-        self.candle_item.setData(self.data)
+        try:
+            with urllib.request.urlopen(f"http://{host}:{port}/stockData/today/:stockName?stockName={self.viewStock}") as response:
+                    print(f"Status Code: {response.status}")
+                    if response.status == 200:
+                        htmlContent = response.read().decode('utf-8')
+                        # print(htmlContent)
+                        try:
+                            infoJson = json.loads(htmlContent)
+                            self.x = []
+                            self.y = []
+                            self.data = []
+                            for point in infoJson["data"]:
+                                self.x.append(point[2])
+                                self.y.append(point[0])
+                                self.data.append(self.make_candle())
+                        except Exception as e:
+                            print(f"Error in loading json. {e}")
+                            self.x = [1]
+                            self.y = [1]
+                            self.data = [[1,1,1,1,1]]
+                    else:
+                        print("Failure to connect")
+                        self.x = [1]
+                        self.y = [1]
+                        self.data = [[1,1,1,1,1]]
+        except:
+            print("API REFUSED CONNECTION")
+            self.x = list(range(100))  # 100 time points
+            self.y = [randint(1,100) for _ in range(100)]  # 100 data points
+            self.data = self.make_candles() # 100 candles  
+        finally:
+            self.data_line.setData(self.x, self.y)
+            self.candle_item.setData(self.data)
 
 if __name__ == '__main__':
     import sys
     # check if the api is up otherwise err
-    with urllib.request.urlopen(f"http://{host}:{port}/") as response:
-        # 2. Check the HTTP status code
-        print(f"Status Code: {response.status}")
-
-        # 3. Read and decode the body content
-        html_content = response.read().decode('utf-8')
-        print(html_content)
-    # get the stocks and competitors
-    with urllib.request.urlopen(f"http://{host}:{port}/init/") as response:
-            # 2. Check the HTTP status code
-            print(f"Status Code: {response.status}")
-    
-            # 3. Read and decode the body content
-            html_content = response.read().decode('utf-8')
-            print(html_content)
+    try:
+        with urllib.request.urlopen(f"http://{host}:{port}/init/") as response:
+                print(f"Status Code: {response.status}")
+                if response.status == 200:
+                    htmlContent = response.read().decode('utf-8')
+                    print(htmlContent)
+                    try:
+                        infoJson = json.loads(htmlContent)
+                        stocks = infoJson["data"]
+                    except:
+                        print("Error in loading json.")
+                else:
+                    print("Failure to connect")
+    except:
+        print("API REFUSED CONNECTION")
     # set current view to first stock and get all previous data
     app = QtWidgets.QApplication(sys.argv)
     window = MainWindow()

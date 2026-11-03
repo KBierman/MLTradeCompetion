@@ -6,10 +6,10 @@ def appendToData(input):
         try:
             name = input[:3]
             movingIndex = input[4:].index(' ') + 4
-            tickVal = input[4:movingIndex]
+            tickVal = float(input[4:movingIndex])
             endIndex = input[movingIndex +1:].index(' ') + movingIndex+1
-            tickPrice = input[movingIndex+1:endIndex]
-            tickTime = input[endIndex+1:]
+            tickPrice = float(input[movingIndex+1:endIndex])
+            tickTime = float(input[endIndex+1:])
         except:
             return "ERROR"
     # message = f"{stock} {valueOfStock} {stocks['AAA'][0]} {time.time()} {end}"
