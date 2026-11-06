@@ -4,7 +4,7 @@ import pyqtgraph as pg
 from random import randint
 import sys
 import json
-import urllib.request
+from urllib import request, parse
 
 stocks = ["None"]
 competitors = ["User", "gef", "deede", "ejed", "ML-Supreme", "Bruh", "oooooo"]
@@ -144,7 +144,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.plot_graph.setLabel('bottom', 'Time', units='s')
 
         try:
-            with urllib.request.urlopen(f"http://{host}:{port}/stockData/today/:stockName?stockName={stock}") as response:
+            with request.urlopen(f"http://{host}:{port}/stockData/today/:stockName?stockName={stock}") as response:
                     print(f"Status Code: {response.status}")
                     if response.status == 200:
                         htmlContent = response.read().decode('utf-8')
@@ -339,14 +339,15 @@ class MainWindow(QtWidgets.QMainWindow):
     def verifyName(self):
         if self.accountInput.text != "":
             self.stackedContainer.setCurrentIndex(1)
-            self.name = self.accountInput.text
+            self.name = self.accountInput.text()
 
 # 'BUY: x shares of stock y at price z~ User-Broker'
     def verifyBuy(self):
         if self.enterBuyPrice != "" and self.enterBuyShares != "":
-            message = f"BUY: {self.enterBuyShares.text} shares of stock {self.viewStock} at price {self.enterBuyPrice.text}~ {self.name}"
+            message = f"BUY%3A {self.enterBuyShares.text()} shares of stock {self.viewStock} at price {self.enterBuyPrice.text()}~ {self.name}".replace(" ", "%20")
             try:
-                with urllib.request.urlopen(f"http://{host}:{port}/buy/:requestString?requestString={message}") as response:
+                req = request.Request(f"http://{host}:{port}/buy/:requestString?requestString={message}", data="".encode())
+                with request.urlopen(req) as response:
                         print(f"Status Code: {response.status}")
                         if response.status == 200:
                             htmlContent = response.read().decode('utf-8')
@@ -358,15 +359,16 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def verifySell(self):
         if self.enterSellPrice != "" and self.enterSellShares != "":
-            message = f"SELL: {self.enterSellShares.text} shares of stock {self.viewStock} at price {self.enterSellPrice.text}~ {self.name}"
+            message = f"SELL%3A {self.enterSellShares.text()} shares of stock {self.viewStock} at price {self.enterSellPrice.text()}~ {self.name}".replace(" ", "%20")
             try:
-                with urllib.request.urlopen(f"http://{host}:{port}/sell/:requestString?requestString={message}") as response:
-                        print(f"Status Code: {response.status}")
-                        if response.status == 200:
-                            htmlContent = response.read().decode('utf-8')
-                            print(htmlContent)
-                        else:
-                            print("Failure to connect")
+                req = request.Request(f"http://{host}:{port}/sell/:requestString?requestString={message}", data="".encode())
+                with request.urlopen(req) as response:
+                    print(f"Status Code: {response.status}")
+                    if response.status == 200:
+                        htmlContent = response.read().decode('utf-8')
+                        print(htmlContent)
+                    else:
+                        print("Failure to connect")
             except:
                 print("API REFUSED CONNECTION")
 
@@ -408,7 +410,7 @@ class MainWindow(QtWidgets.QMainWindow):
     def update_plot_data(self):
         if self.viewStock != "None":
             try:
-                with urllib.request.urlopen(f"http://{host}:{port}/stockData/today/:stockName?stockName={self.viewStock}") as response:
+                with request.urlopen(f"http://{host}:{port}/stockData/today/:stockName?stockName={self.viewStock}") as response:
                         print(f"Status Code: {response.status}")
                         if response.status == 200:
                             htmlContent = response.read().decode('utf-8')
@@ -445,7 +447,7 @@ if __name__ == '__main__':
     import sys
     # check if the api is up otherwise err
     try:
-        with urllib.request.urlopen(f"http://{host}:{port}/init/") as response:
+        with request.urlopen(f"http://{host}:{port}/init/") as response:
                 print(f"Status Code: {response.status}")
                 if response.status == 200:
                     htmlContent = response.read().decode('utf-8')

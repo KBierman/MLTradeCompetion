@@ -126,12 +126,20 @@ def outputStreamAll():
                     conn.sendall(message.encode('utf-8'))
 
 def outputListener(server):
+    global connections
+    global addresses
     while True:
-        conn, addr = server.accept()
-        if (conn != ""):
-            print(f"New Connection to {addr}\n")
-            connections.append(conn)
-            addresses.append(addr)
+        try:
+            conn, addr = server.accept()
+            if (conn != ""):
+                print(f"New Connection to {addr}\n")
+                connections.append(conn)
+                addresses.append(addr)
+        except ConnectionAbortedError:
+            connections = []
+            addresses = []
+            server.bind((HOST, SCREAMINGPORT))
+            server.listen()
 
 file_path = './TradingServer/tradingDatabase.csv'
 fieldnames = ['timestamp', 'account_id', 'broker', 'cost', 'stock', 'count']

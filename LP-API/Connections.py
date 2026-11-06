@@ -43,7 +43,7 @@ class Connections:
         if "SELL: " in requestString:
             global server
             if server is not None:
-                server.sendall(requestString.encode())
+                server.sendall(f"{requestString}-Broker".encode())
                 try:
                     print("Its looking")
                     data = server.recv(1024).decode()
@@ -61,7 +61,7 @@ class Connections:
         if "BUY: " in requestString:
             global server
             if server is not None:
-                server.sendall(requestString.encode())
+                server.sendall(f"{requestString}-Broker".encode())
                 try:
                     print("Its looking")
                     data = server.recv(1024).decode()
