@@ -6,7 +6,7 @@ import sys
 import json
 import urllib.request
 
-stocks = ["AAA", "AAB", "CTC", "VVV", "BBM", "MMK", "NVV"]
+stocks = ["None"]
 competitors = ["User", "gef", "deede", "ejed", "ML-Supreme", "Bruh", "oooooo"]
 host = "127.0.0.1"
 port = "8080"
@@ -69,13 +69,33 @@ class CandlestickItem(pg.GraphicsObject):
 
 class MainWindow(QtWidgets.QMainWindow):
     viewStock = ""
+    name = ""
     
     def __init__(self):
         super().__init__()
         self.setWindowTitle("MLTrading Service")
 
+        self.stackedContainer = QtWidgets.QStackedWidget()
+
+        accountWidget = QtWidgets.QWidget()
+        accountLayout = QtWidgets.QVBoxLayout(accountWidget)
+        accountLabel = QtWidgets.QLabel("ACCOUNT")
+        accountLabel.setMinimumHeight(50)
+        accountLayout.addWidget(accountLabel)
+
+        self.accountInput = QtWidgets.QLineEdit()
+        accountLayout.addWidget(self.accountInput)
+
+        accountButton = QtWidgets.QPushButton("Make Account")
+        accountButton.clicked.connect(self.verifyName)
+        accountLayout.addWidget(accountButton)
+
+        self.stackedContainer.addWidget(accountWidget)
+
+
         central_widget = QtWidgets.QWidget()
-        self.setCentralWidget(central_widget)
+        self.stackedContainer.addWidget(central_widget)
+        self.setCentralWidget(self.stackedContainer)
         mainLayout = QtWidgets.QVBoxLayout()
 
         # top half
@@ -163,13 +183,14 @@ class MainWindow(QtWidgets.QMainWindow):
         self.scatter = pg.ScatterPlotItem(
             self.x, 
             self.y, 
-            size=15, 
+            size=5, 
             brush='b',
-            hoverable=True,             # Enables hover tracking
-            hoverSymbol='o',           # Changes symbol on hover
-            hoverSize=20,              # Enlarges the point
-            hoverBrush='r',            # Changes color to red
-            hoverPen=pg.mkPen('w', width=2)
+            hoverable=True,           
+            hoverSymbol='o',           
+            hoverSize=10,              
+            hoverBrush='r',            
+            hoverPen=pg.mkPen('w', width=2),
+            tip='X: {x:.2f}\nY: {y:.2f}\nLabel: {data}'.format
         )
         self.plot_graph.addItem(self.scatter)
 
@@ -255,6 +276,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.enterBuyPrice.setAlignment(QtCore.Qt.AlignmentFlag.AlignLeft)
         self.buyButton = QtWidgets.QPushButton("BUY")
         self.buyButton.setMinimumHeight(25)
+        self.buyButton.clicked.connect(self.verifyBuy)
         bottomLeftBuyLayout.addWidget(self.buyButton)
         bottomLeftBuyLayout.addStretch(1)
 
@@ -284,6 +306,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.enterSellPrice.setAlignment(QtCore.Qt.AlignmentFlag.AlignLeft)
         self.sellButton = QtWidgets.QPushButton("SELL")
         self.sellButton.setMinimumHeight(25)
+        self.sellButton.clicked.connect(self.verifySell)
         bottomLeftSellLayout.addWidget(self.sellButton)
         bottomLeftSellLayout.addStretch(1)
 
@@ -312,6 +335,40 @@ class MainWindow(QtWidgets.QMainWindow):
         central_widget.setLayout(mainLayout)
 
         self.timer.start()
+
+    def verifyName(self):
+        if self.accountInput.text != "":
+            self.stackedContainer.setCurrentIndex(1)
+            self.name = self.accountInput.text
+
+# 'BUY: x shares of stock y at price z~ User-Broker'
+    def verifyBuy(self):
+        if self.enterBuyPrice != "" and self.enterBuyShares != "":
+            message = f"BUY: {self.enterBuyShares.text} shares of stock {self.viewStock} at price {self.enterBuyPrice.text}~ {self.name}"
+            try:
+                with urllib.request.urlopen(f"http://{host}:{port}/buy/:requestString?requestString={message}") as response:
+                        print(f"Status Code: {response.status}")
+                        if response.status == 200:
+                            htmlContent = response.read().decode('utf-8')
+                            print(htmlContent)
+                        else:
+                            print("Failure to connect")
+            except:
+                print("API REFUSED CONNECTION")
+
+    def verifySell(self):
+        if self.enterSellPrice != "" and self.enterSellShares != "":
+            message = f"SELL: {self.enterSellShares.text} shares of stock {self.viewStock} at price {self.enterSellPrice.text}~ {self.name}"
+            try:
+                with urllib.request.urlopen(f"http://{host}:{port}/sell/:requestString?requestString={message}") as response:
+                        print(f"Status Code: {response.status}")
+                        if response.status == 200:
+                            htmlContent = response.read().decode('utf-8')
+                            print(htmlContent)
+                        else:
+                            print("Failure to connect")
+            except:
+                print("API REFUSED CONNECTION")
 
     def setButtonDown(self, name):
         widgets = self.stockbox.findChildren(QtWidgets.QPushButton)
@@ -349,39 +406,40 @@ class MainWindow(QtWidgets.QMainWindow):
 # name: [value, price, time]
 
     def update_plot_data(self):
-        try:
-            with urllib.request.urlopen(f"http://{host}:{port}/stockData/today/:stockName?stockName={self.viewStock}") as response:
-                    print(f"Status Code: {response.status}")
-                    if response.status == 200:
-                        htmlContent = response.read().decode('utf-8')
-                        # print(htmlContent)
-                        try:
-                            infoJson = json.loads(htmlContent)
-                            self.x = []
-                            self.y = []
-                            self.data = []
-                            for point in infoJson["data"]:
-                                self.x.append(point[2])
-                                self.y.append(point[0])
-                                self.data.append(self.make_candle())
-                        except Exception as e:
-                            print(f"Error in loading json. {e}")
+        if self.viewStock != "None":
+            try:
+                with urllib.request.urlopen(f"http://{host}:{port}/stockData/today/:stockName?stockName={self.viewStock}") as response:
+                        print(f"Status Code: {response.status}")
+                        if response.status == 200:
+                            htmlContent = response.read().decode('utf-8')
+                            try:
+                                infoJson = json.loads(htmlContent)
+                                self.x = []
+                                self.y = []
+                                self.data = []
+                                for point in infoJson["data"]:
+                                    self.x.append(point[2])
+                                    self.y.append(point[0])
+                                    self.data.append(self.make_candle())
+                            except Exception as e:
+                                print(f"Error in loading json. {e}")
+                                self.x = [1]
+                                self.y = [1]
+                                self.data = [[1,1,1,1,1]]
+                        else:
+                            print("Failure to connect")
                             self.x = [1]
                             self.y = [1]
                             self.data = [[1,1,1,1,1]]
-                    else:
-                        print("Failure to connect")
-                        self.x = [1]
-                        self.y = [1]
-                        self.data = [[1,1,1,1,1]]
-        except:
-            print("API REFUSED CONNECTION")
-            self.x = list(range(100))  # 100 time points
-            self.y = [randint(1,100) for _ in range(100)]  # 100 data points
-            self.data = self.make_candles() # 100 candles  
-        finally:
-            self.data_line.setData(self.x, self.y)
-            self.candle_item.setData(self.data)
+            except:
+                print("API REFUSED CONNECTION")
+                self.x = list(range(100))  # 100 time points
+                self.y = [randint(1,100) for _ in range(100)]  # 100 data points
+                self.data = self.make_candles() # 100 candles  
+            finally:
+                self.scatter.setData(self.x, self.y)
+                self.data_line.setData(self.x, self.y)
+                self.candle_item.setData(self.data)
 
 if __name__ == '__main__':
     import sys
