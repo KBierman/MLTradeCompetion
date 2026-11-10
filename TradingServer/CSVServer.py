@@ -66,7 +66,7 @@ def connStream(conn, addr):
                                 stocks[stock][0] = price
                             else: 
                                 stocks[stock][0] *= 1 + (.02 * 3)
-                            add_transaction(user, broker, price, stock, stockAmount)
+                            addTransaction(user, broker, price, stock, stockAmount)
                             conn.sendall("BOUGHT".encode())
                     # sell orders are recieved as 'SELL: x shares of stock y at price z~ User-Broker'
                     # if the sell order is above buy value it will need a waiting list
@@ -94,7 +94,7 @@ def connStream(conn, addr):
                                 stocks[stock][0] = price
                             else: 
                                 stocks[stock][0] /= 1 + (.02 * 3)
-                            add_transaction(user, broker, price, stock, stockAmount)
+                            addTransaction(user, broker, price, stock, stockAmount)
                             conn.sendall("SOLD".encode())
                     elif (data[:6] == "FIND: "):
                         stock = data[6:]
@@ -153,7 +153,7 @@ def initialize_db():
     except FileExistsError:
         pass
 
-def add_transaction(account_id, broker, cost, stockName, count):
+def addTransaction(account_id, broker, cost, stockName, count):
     """Append a single transactional record safely."""
     initialize_db()
     record = {
@@ -178,9 +178,9 @@ def readTotalStockFromUser(accountID, stock):
     file_path,
     usecols=['account_id', 'cost', 'stock', 'count'], chunksize=10000):
         if (not chunk.empty):
-            filtered_chunk = chunk[chunk['account_id'] == accountID]
-            filtered_chunk = chunk[chunk['stock'] == stock]
-            chunks.append(filtered_chunk)
+            filteredChunk = chunk[chunk['account_id'] == accountID]
+            filteredChunk = chunk[chunk['stock'] == stock]
+            chunks.append(filteredChunk)
     
     df = pd.concat(chunks, ignore_index=True) if chunks else pd.DataFrame()
     cash = 0

@@ -11,6 +11,9 @@ competitors = ["User", "gef", "deede", "ejed", "ML-Supreme", "Bruh", "oooooo"]
 host = "127.0.0.1"
 port = "8080"
 
+buyTable = {}
+connected = False
+
 class CandlestickItem(pg.GraphicsObject):
     def __init__(self, data):
         """
@@ -36,27 +39,27 @@ class CandlestickItem(pg.GraphicsObject):
         p = QtGui.QPainter(self.picture)
         
         # Define colors/pens
-        bullish_pen = pg.mkPen('g')
-        bullish_brush = pg.mkBrush('g')
-        bearish_pen = pg.mkPen('r')
-        bearish_brush = pg.mkBrush('r')
+        bullishPen = pg.mkPen('g')
+        bullishBrush = pg.mkBrush('g')
+        bearishPen = pg.mkPen('r')
+        bearishBrush = pg.mkBrush('r')
         
         # Width of the candle body (adjust based on your x-axis scale)
         w = 0.3  
 
-        for x, open_val, close_val, low_val, high_val in self.data:
-            if open_val < close_val:
-                p.setPen(bullish_pen)
-                p.setBrush(bullish_brush)
+        for x, openVal, closeVal, lowVal, highVal in self.data:
+            if openVal < closeVal:
+                p.setPen(bullishPen)
+                p.setBrush(bullishBrush)
             else:
-                p.setPen(bearish_pen)
-                p.setBrush(bearish_brush)
+                p.setPen(bearishPen)
+                p.setBrush(bearishBrush)
             
             # Draw the wick (low to high)
-            p.drawLine(QtCore.QPointF(x, low_val), QtCore.QPointF(x, high_val))
+            p.drawLine(QtCore.QPointF(x, lowVal), QtCore.QPointF(x, highVal))
             
             # Draw the body (open to close)
-            p.drawRect(QtCore.QRectF(x - w, open_val, w * 2, close_val - open_val))
+            p.drawRect(QtCore.QRectF(x - w, openVal, w * 2, closeVal - openVal))
             
         p.end()
 
@@ -93,8 +96,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.stackedContainer.addWidget(accountWidget)
 
 
-        central_widget = QtWidgets.QWidget()
-        self.stackedContainer.addWidget(central_widget)
+        centralWidget = QtWidgets.QWidget()
+        self.stackedContainer.addWidget(centralWidget)
         self.setCentralWidget(self.stackedContainer)
         mainLayout = QtWidgets.QVBoxLayout()
 
@@ -105,7 +108,7 @@ class MainWindow(QtWidgets.QMainWindow):
         topLeftLayout = QtWidgets.QVBoxLayout()
         topLeftLayout.setContentsMargins(10, 0, 20, 20)
 
-        self.scroll_area = QtWidgets.QScrollArea(self)
+        self.scrollArea = QtWidgets.QScrollArea(self)
         self.stockbox = QtWidgets.QWidget()
         self.stockbox.setBaseSize(500,100)
         self.topLeftButtonsLayout = QtWidgets.QHBoxLayout(self.stockbox)
@@ -128,58 +131,28 @@ class MainWindow(QtWidgets.QMainWindow):
             )
             self.topLeftButtonsLayout.addWidget(btn)
 
-        self.scroll_area.setHorizontalScrollBarPolicy(
+        self.scrollArea.setHorizontalScrollBarPolicy(
             QtCore.Qt.ScrollBarPolicy.ScrollBarAsNeeded
         )
-        self.scroll_area.setVerticalScrollBarPolicy(
+        self.scrollArea.setVerticalScrollBarPolicy(
             QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff
         )
 
-        self.scroll_area.setWidget(self.stockbox)
+        self.scrollArea.setWidget(self.stockbox)
 
-        topLeftLayout.addWidget(self.scroll_area)
+        topLeftLayout.addWidget(self.scrollArea)
 
-        self.plot_graph = pg.PlotWidget()
-        self.plot_graph.setLabel('left', 'Current Share Price', units='USD')
-        self.plot_graph.setLabel('bottom', 'Time', units='s')
+        self.plotGraph = pg.PlotWidget()
+        self.plotGraph.setLabel('left', 'Current Share Price', units='USD')
+        self.plotGraph.setLabel('bottom', 'Time', units='s')
+        tickCheck(self, stock)
 
-        try:
-            with request.urlopen(f"http://{host}:{port}/stockData/today/:stockName?stockName={stock}") as response:
-                    print(f"Status Code: {response.status}")
-                    if response.status == 200:
-                        htmlContent = response.read().decode('utf-8')
-                        print(htmlContent)
-                        try:
-                            infoJson = json.loads(htmlContent)
-                            self.x = []
-                            self.y = []
-                            self.data = []
-                            for point in infoJson["data"]:
-                                self.x.append(point[0])
-                                self.y.append(point[2])
-                                self.data.append(self.make_candle())
-                        except:
-                            print("Error in loading json.")
-                            self.x = [1]
-                            self.y = [1]
-                            self.data = [[1,1,1,1,1]]
-                    else:
-                        print("Failure to connect")
-                        self.x = [1]
-                        self.y = [1]
-                        self.data = [[1,1,1,1,1]]
-        except:
-            print("API REFUSED CONNECTION")
-            self.x = list(range(100))  # 100 time points
-            self.y = [randint(1,100) for _ in range(100)]  # 100 data points
-            self.data = self.make_candles() # 100 candles
-
-        self.plot_graph.setBackground('w')
+        self.plotGraph.setBackground('w')
 
         pen = pg.mkPen(color=(255, 0, 0))
-        self.data_line =  self.plot_graph.plot(self.x, self.y, pen=pen)
-        self.candle_item = CandlestickItem(self.data)
-        self.plot_graph.addItem(self.candle_item)
+        self.dataLine = self.plotGraph.plot(self.x, self.y, pen=pen)
+        self.candleItem = CandlestickItem(self.data)
+        self.plotGraph.addItem(self.candleItem)
         self.scatter = pg.ScatterPlotItem(
             self.x, 
             self.y, 
@@ -192,12 +165,13 @@ class MainWindow(QtWidgets.QMainWindow):
             hoverPen=pg.mkPen('w', width=2),
             tip='X: {x:.2f}\nY: {y:.2f}\nLabel: {data}'.format
         )
-        self.plot_graph.addItem(self.scatter)
+        self.plotGraph.addItem(self.scatter)
 
-        topLeftLayout.addWidget(self.plot_graph)
+        topLeftLayout.addWidget(self.plotGraph)
         self.timer = QtCore.QTimer()
         self.timer.setInterval(1000)
-        self.timer.timeout.connect(self.update_plot_data)
+        self.timer.timeout.connect(
+                lambda checked=False, s=stock: tickCheck(self,s))
 
 
         topLayout.addLayout(topLeftLayout)
@@ -302,6 +276,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.enterSellPrice.setValidator(QtGui.QIntValidator(0, 999999, self.enterSellPrice))
         self.enterSellPrice.setMaximumHeight(25)
         self.enterSellPrice.setMaximumWidth(60)
+        self.enterSellPrice.textEdited.connect(self.refreshTable)
         bottomLeftSellLayout.addWidget(self.enterSellPrice)
         self.enterSellPrice.setAlignment(QtCore.Qt.AlignmentFlag.AlignLeft)
         self.sellButton = QtWidgets.QPushButton("SELL")
@@ -321,7 +296,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.orderTable.setMinimumWidth(600)
 
         self.orderTable.setHorizontalHeaderLabels(["Orders", "Shares", "Payout"])
-        self.orderTable.setColumnWidth(0, 300)
+        self.orderTable.setColumnWidth(0, 100)
         self.orderTable.setColumnWidth(1, 100)
         self.orderTable.setColumnWidth(2, 160)
         self.orderTable.setItem(1,0,QtWidgets.QTableWidgetItem("Total"))
@@ -332,7 +307,7 @@ class MainWindow(QtWidgets.QMainWindow):
         bottomLayout.addStretch(1)
 
         mainLayout.addLayout(bottomLayout)
-        central_widget.setLayout(mainLayout)
+        centralWidget.setLayout(mainLayout)
 
         self.timer.start()
 
@@ -352,10 +327,13 @@ class MainWindow(QtWidgets.QMainWindow):
                         if response.status == 200:
                             htmlContent = response.read().decode('utf-8')
                             print(htmlContent)
+                            if htmlContent == '{"data":"BOUGHT"}':
+                                buyTable[self.viewStock].append([float(self.enterBuyShares.text()), float(self.enterBuyPrice.text())])
+                                self.refreshTable()
                         else:
                             print("Failure to connect")
-            except:
-                print("API REFUSED CONNECTION")
+            except Exception as e:
+                print(f"API REFUSED CONNECTION {e}")
 
     def verifySell(self):
         if self.enterSellPrice != "" and self.enterSellShares != "":
@@ -367,101 +345,137 @@ class MainWindow(QtWidgets.QMainWindow):
                     if response.status == 200:
                         htmlContent = response.read().decode('utf-8')
                         print(htmlContent)
+                        if htmlContent == '{"data":"SOLD"}':
+                            selling = float(self.enterSellShares.text())
+                            for i,item in enumerate(buyTable[self.viewStock]):
+                                if (item[0] <= selling):
+                                    selling -= item[0]
+                                    buyTable[self.viewStock].pop(i)
+                                    if selling == 0:
+                                        break
+                                else:
+                                    buyTable[self.viewStock][1] -= (buyTable[self.viewStock][0]/buyTable[self.viewStock][1])*selling
+                                    buyTable[self.viewStock][0] -= selling
+                                    break
+                            self.refreshTable()
                     else:
                         print("Failure to connect")
-            except:
-                print("API REFUSED CONNECTION")
+            except Exception as e:
+                print(f"API REFUSED CONNECTION {e}")
+
+    def refreshTable(self):
+        self.orderTable.setRowCount(len(buyTable[self.viewStock])+1)
+        shareTotal = 0
+        priceTotal = 0
+        for i, order in enumerate(buyTable[self.viewStock]):
+            self.orderTable.setItem(i,0, QtWidgets.QTableWidgetItem("Bought"))
+            self.orderTable.setItem(i, 1, QtWidgets.QTableWidgetItem(str(order[0])))
+            shareTotal += order[0]
+            self.orderTable.setItem(i, 2, QtWidgets.QTableWidgetItem(str((order[0] * float(self.enterSellPrice.text())) - (order[0] * order[1]))))
+            priceTotal += (order[0] * float(self.enterSellPrice.text())) - (order[0] * order[1])
+        self.orderTable.setItem(self.orderTable.rowCount()-1, 0, QtWidgets.QTableWidgetItem("Total"))
+        self.orderTable.setItem(self.orderTable.rowCount()-1, 1, QtWidgets.QTableWidgetItem(str(shareTotal)))
+        self.orderTable.setItem(self.orderTable.rowCount()-1, 2, QtWidgets.QTableWidgetItem(str(priceTotal)))
 
     def setButtonDown(self, name):
         widgets = self.stockbox.findChildren(QtWidgets.QPushButton)
         for widg in widgets:
             widg.setDisabled(widg.text() == name)
 
-    def make_candle(self):
-        open_val = self.y[-2] if len(self.y) > 2 else 100
-        close_val = self.y[-1] if len(self.y) > 1 else 0
+    def makeCandle(self):
+        openVal = self.y[-2] if len(self.y) > 2 else 100
+        closeVal = self.y[-1] if len(self.y) > 1 else 0
 
-        low_val = min(open_val, close_val) - randint(1, 10)
-        if low_val <= 0: 
-            low_val = 1
-        high_val = max(open_val, close_val) + randint(1, 10)
+        lowVal = min(openVal, closeVal) - randint(1, 10)
+        if lowVal <= 0: 
+            lowVal = 1
+        highVal = max(openVal, closeVal) + randint(1, 10)
         
-        return (self.x[-1], open_val, close_val, low_val, high_val)
+        return (self.x[-1], openVal, closeVal, lowVal, highVal)
 
-    def make_candles(self):
+    def makeCandles(self):
         outputData = []
         for i in range(len(self.x)):
             if i-1 == -1:
-                open_val = 45
-                close_val = 55
+                openVal = 45
+                closeVal = 55
             else:
-                open_val = self.y[i-1]
-                close_val = self.y[i]
+                openVal = self.y[i-1]
+                closeVal = self.y[i]
 
-            low_val = min(open_val, close_val) - randint(1, 10)
-            if low_val <= 0: 
-                low_val = 1
-            high_val = max(open_val, close_val) + randint(1, 10)
-            outputData.append([self.x[i], open_val, close_val, low_val, high_val])
+            lowVal = min(openVal, closeVal) - randint(1, 10)
+            if lowVal <= 0: 
+                lowVal = 1
+            highVal = max(openVal, closeVal) + randint(1, 10)
+            outputData.append([self.x[i], openVal, closeVal, lowVal, highVal])
         return outputData
 
-# name: [value, price, time]
-
-    def update_plot_data(self):
-        if self.viewStock != "None":
-            try:
-                with request.urlopen(f"http://{host}:{port}/stockData/today/:stockName?stockName={self.viewStock}") as response:
-                        print(f"Status Code: {response.status}")
-                        if response.status == 200:
-                            htmlContent = response.read().decode('utf-8')
-                            try:
-                                infoJson = json.loads(htmlContent)
-                                self.x = []
-                                self.y = []
-                                self.data = []
-                                for point in infoJson["data"]:
-                                    self.x.append(point[2])
-                                    self.y.append(point[0])
-                                    self.data.append(self.make_candle())
-                            except Exception as e:
-                                print(f"Error in loading json. {e}")
-                                self.x = [1]
-                                self.y = [1]
-                                self.data = [[1,1,1,1,1]]
-                        else:
-                            print("Failure to connect")
-                            self.x = [1]
-                            self.y = [1]
-                            self.data = [[1,1,1,1,1]]
-            except:
-                print("API REFUSED CONNECTION")
-                self.x = list(range(100))  # 100 time points
-                self.y = [randint(1,100) for _ in range(100)]  # 100 data points
-                self.data = self.make_candles() # 100 candles  
-            finally:
-                self.scatter.setData(self.x, self.y)
-                self.data_line.setData(self.x, self.y)
-                self.candle_item.setData(self.data)
+def tickCheck(screen, stock):
+    global connected
+    global stocks
+    global buyTable
+    if (not connected):
+        try:
+            with request.urlopen(f"http://{host}:{port}/init/") as response:
+                    print(f"Status Code: {response.status}")
+                    if response.status == 200:
+                        connected = True
+                        htmlContent = response.read().decode('utf-8')
+                        print(htmlContent)
+                        try:
+                            infoJson = json.loads(htmlContent)
+                            stocks = infoJson["data"]
+                            buyTable = {}
+                            for stock in stocks:
+                                buyTable[stock] = []
+                        except:
+                            print("Error in loading json.")
+                    else:
+                        print("Failure to connect")
+        except:
+            print("API REFUSED CONNECTION")
+    elif screen is not None and screen.viewStock != "None":
+        try:
+            with request.urlopen(f"http://{host}:{port}/stockData/today/:stockName?stockName={stock}") as response:
+                    print(f"Status Code: {response.status}")
+                    if response.status == 200:
+                        htmlContent = response.read().decode('utf-8')
+                        try:
+                            infoJson = json.loads(htmlContent)
+                            screen.x = []
+                            screen.y = []
+                            screen.data = []
+                            for point in infoJson["data"]:
+                                screen.x.append(point[2])
+                                screen.y.append(point[0])
+                                screen.data.append(screen.makeCandle())
+                        except:
+                            print("Error in loading json.")
+                            screen.x = [1]
+                            screen.y = [1]
+                            screen.data = [[1,1,1,1,1]]
+                    else:
+                        print("Failure to connect")
+                        screen.x = [1]
+                        screen.y = [1]
+                        screen.data = [[1,1,1,1,1]]
+        except:
+            print("API REFUSED CONNECTION")
+            screen.x = list(range(100))  # 100 time points
+            screen.y = [randint(1,100) for _ in range(100)]  # 100 data points
+            screen.data = screen.makeCandles() # 100 candles 
+        if hasattr(screen, 'dataLine'):
+            screen.scatter.setData(screen.x, screen.y)
+            screen.dataLine.setData(screen.x, screen.y)
+            screen.candleItem.setData(screen.data)
+    if screen is not None and not connected:
+        screen.x = list(range(100))  # 100 time points
+        screen.y = [randint(1,100) for _ in range(100)]  # 100 data points
+        screen.data = screen.makeCandles() # 100 candles
 
 if __name__ == '__main__':
     import sys
-    # check if the api is up otherwise err
-    try:
-        with request.urlopen(f"http://{host}:{port}/init/") as response:
-                print(f"Status Code: {response.status}")
-                if response.status == 200:
-                    htmlContent = response.read().decode('utf-8')
-                    print(htmlContent)
-                    try:
-                        infoJson = json.loads(htmlContent)
-                        stocks = infoJson["data"]
-                    except:
-                        print("Error in loading json.")
-                else:
-                    print("Failure to connect")
-    except:
-        print("API REFUSED CONNECTION")
-    # set current view to first stock and get all previous data
+    tickCheck(None, "None")
     app = QtWidgets.QApplication(sys.argv)
     window = MainWindow()
     window.show()
