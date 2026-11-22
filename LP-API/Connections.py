@@ -2,9 +2,12 @@ import fastapi
 import Data
 import socket
 import uvicorn
+import random
 
 app = fastapi.FastAPI()
 server = None
+competitors = {}
+allPossibleBots = "ML-Large,ML-Dumb,ML-Smart,Day-Night,Special"
 class Connections:
     def __init__(self, Server):
         global server
@@ -20,6 +23,16 @@ class Connections:
     def getInfo():
         return {"data": list(Data.dayData.keys())}
 
+    @app.post("/setBots/:allBots/:user")
+    def readMoreData(allBots: int, user: str):
+        global competitors
+        try:
+            competitors = [bot for i, bot in enumerate(allPossibleBots.split(",")) if (allBots >> i) & 1]
+            competitors.append(user)
+            return {"data": competitors}
+        except:
+            return {"data": "Error in loading competitors."}
+
     @app.get("/stockData/today/")
     def readData():
         return {"data": Data.getAllDayData()}
@@ -34,7 +47,7 @@ class Connections:
 
     @app.get("/stockData/:stockName")
     def readMoreData(stockName: str):
-        return {"data": Data.getLongData(stockName)}
+        return {"data": Data.getLongData(stockName), "competitors": Connections.getCompetitorStatus()}
 
 #   buy orders are recieved as 'BUY: x shares of stock y at price z~ User-Broker'
 
@@ -89,3 +102,10 @@ class Connections:
                     con = Connections(server)
             return {"data": data}
         return {"data": "No connection to database."}
+
+    def getCompetitorStatus():
+        # swap this to the bot server and it will return the list as name:profit,name:profit
+        output = ""
+        for bot in competitors:
+            output += f",{bot}:{random.randint(800, 1200)}"
+        return output

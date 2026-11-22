@@ -186,6 +186,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.box.setBaseSize(400,900)
         topRightLeaderboardLayout = QtWidgets.QVBoxLayout(self.box)
 
+        self.pixmapHuman = QtGui.QPixmap("./UIService/images/human.png")
+        self.pixmapRobot = QtGui.QPixmap("./UIService/images/robot.png")
         for i in range(len(competitors)):
             row = QtWidgets.QWidget()
             row.setMinimumWidth(200)
@@ -195,8 +197,13 @@ class MainWindow(QtWidgets.QMainWindow):
             labelIndex.setMinimumHeight(40)
             labelIndex.setMinimumWidth(20)
             rowLayout.addWidget(labelIndex)
-            labelImage = QtWidgets.QLabel("TBD")
-            labelImage.setMinimumHeight(40)
+            labelImage = QtWidgets.QLabel()
+            labelImage.setStyleSheet("background-color: #ffffff;")
+            labelImage.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+            if (competitors[i] == "User"):
+                labelImage.setPixmap(self.pixmapHuman)
+            else:
+                labelImage.setPixmap(self.pixmapRobot)
             rowLayout.addWidget(labelImage)
             labelName = QtWidgets.QLabel(competitors[i])
             labelName.setMinimumHeight(40)
@@ -315,6 +322,7 @@ class MainWindow(QtWidgets.QMainWindow):
         if self.accountInput.text != "":
             self.stackedContainer.setCurrentIndex(1)
             self.name = self.accountInput.text()
+            # TODO send input after the name and bots are chosen
 
 # 'BUY: x shares of stock y at price z~ User-Broker'
     def verifyBuy(self):
@@ -382,6 +390,32 @@ class MainWindow(QtWidgets.QMainWindow):
         for widg in widgets:
             widg.setDisabled(widg.text() == name)
 
+    def setLeaderboard(self):    
+        topRightLeaderboardLayout = QtWidgets.QVBoxLayout(self.box)
+        for i in range(len(competitors)):
+            row = QtWidgets.QWidget()
+            row.setMinimumWidth(200)
+            row.setMinimumHeight(30)
+            rowLayout = QtWidgets.QHBoxLayout(row)
+            labelIndex = QtWidgets.QLabel(str(i))
+            labelIndex.setMinimumHeight(40)
+            labelIndex.setMinimumWidth(20)
+            rowLayout.addWidget(labelIndex)
+            labelImage = QtWidgets.QLabel()
+            labelImage.setStyleSheet("background-color: #ffffff;")
+            labelImage.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+            if (competitors[i] == "User"):
+                labelImage.setPixmap(self.pixmapHuman)
+            else:
+                labelImage.setPixmap(self.pixmapRobot)
+            rowLayout.addWidget(labelImage)
+            labelName = QtWidgets.QLabel(self.name if competitors[i] == "User" else competitors[i])
+            labelName.setMinimumHeight(40)
+            rowLayout.addWidget(labelName)
+            rowLayout.addStretch(1)
+            topRightLeaderboardLayout.addWidget(row)
+        
+    
     def makeCandle(self):
         openVal = self.y[-2] if len(self.y) > 2 else 100
         closeVal = self.y[-1] if len(self.y) > 1 else 0
@@ -449,6 +483,12 @@ def tickCheck(screen, stock):
                                 screen.x.append(point[2])
                                 screen.y.append(point[0])
                                 screen.data.append(screen.makeCandle())
+                            for comp in infoJson["competitors"]:
+                                priceCheck = {}
+                                for info in comp.split(","):
+                                    base = info.split(":")
+                                    priceCheck[base[0]] = float(base[1])
+                                competitors = dict(sorted(priceCheck.items(), key=lambda item: item[1])).keys()
                         except:
                             print("Error in loading json.")
                             screen.x = [1]
@@ -468,6 +508,7 @@ def tickCheck(screen, stock):
             screen.scatter.setData(screen.x, screen.y)
             screen.dataLine.setData(screen.x, screen.y)
             screen.candleItem.setData(screen.data)
+            screen.setLeaderboard()
     if screen is not None and not connected:
         screen.x = list(range(100))  # 100 time points
         screen.y = [randint(1,100) for _ in range(100)]  # 100 data points
