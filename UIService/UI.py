@@ -73,6 +73,7 @@ class CandlestickItem(pg.GraphicsObject):
 class MainWindow(QtWidgets.QMainWindow):
     viewStock = ""
     name = ""
+    bots = 0
     
     def __init__(self):
         super().__init__()
@@ -94,6 +95,29 @@ class MainWindow(QtWidgets.QMainWindow):
         accountLayout.addWidget(accountButton)
 
         self.stackedContainer.addWidget(accountWidget)
+
+
+        botWidget = QtWidgets.QWidget()
+        botLayout = QtWidgets.QVBoxLayout(botWidget)
+        botLabel = QtWidgets.QLabel("BOTS")
+        botLabel.setMinimumHeight(50)
+        botLayout.addWidget(botLabel)
+
+        for i, bot in enumerate("ML-Large,ML-Dumb,ML-Smart,Day-Night,Special".split(",")):
+            checkLabel = QtWidgets.QCheckBox(bot)
+            checkLabel.setMaximumHeight(30)
+            checkLabel.setCheckState(QtCore.Qt.CheckState.Checked)
+            checkLabel.stateChanged.connect(lambda bots = self.bots,revInd = i: bots & (0b00001 << len("ML-Large,ML-Dumb,ML-Smart,Day-Night,Special".split(",")) - revInd))
+            botLayout.addWidget(checkLabel)
+        # TODO: this err is repeated, most likely from tickCheck ->
+            # Status Code: 200
+            # Error in loading json.
+            # QLayout: Attempting to add QLayout "" to QWidget "", which already has a layout
+        botButton = QtWidgets.QPushButton("Make Bot")
+        botButton.clicked.connect(self.verifyBots)
+        botLayout.addWidget(botButton)
+
+        self.stackedContainer.addWidget(botWidget)
 
 
         centralWidget = QtWidgets.QWidget()
@@ -319,10 +343,26 @@ class MainWindow(QtWidgets.QMainWindow):
         self.timer.start()
 
     def verifyName(self):
-        if self.accountInput.text != "":
+        if self.accountInput.text().strip():
             self.stackedContainer.setCurrentIndex(1)
             self.name = self.accountInput.text()
-            # TODO send input after the name and bots are chosen
+    
+    
+    def verifyBots(self):
+        if self.bots != 0:
+            try:
+                req = request.Request(f"http://{host}:{port}/setBots/:allBots/:user?allBots={self.num}&user={self.name}", data="".encode())
+                with request.urlopen(req) as response:
+                        print(f"Status Code: {response.status}")
+                        if response.status == 200:
+                            htmlContent = response.read().decode('utf-8')
+                            print(htmlContent)
+                            if htmlContent != '{"data":"Error in loading competitors."}':
+                                self.stackedContainer.setCurrentIndex(2)
+                        else:
+                            print("Failure to connect")
+            except Exception as e:
+                print(f"API REFUSED CONNECTION {e}")
 
 # 'BUY: x shares of stock y at price z~ User-Broker'
     def verifyBuy(self):
