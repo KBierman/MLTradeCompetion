@@ -39,7 +39,7 @@ class Connections:
 
     @app.get("/stockData/today/:stockName")
     def readMoreData(stockName: str):
-        return {"data": Data.getDayData(stockName)}
+        return {"data": Data.getDayData(stockName), "competitors": Connections.getCompetitorStatus()}
 
     @app.get("/stockData/")
     def readData():
@@ -107,5 +107,8 @@ class Connections:
         # swap this to the bot server and it will return the list as name:profit,name:profit
         output = ""
         for bot in competitors:
-            output += f",{bot}:{random.randint(800, 1200)}"
+            if output != "":
+                output += f",{bot}:{random.randint(800, 1200)}"
+            else:
+                output = f"{bot}:{random.randint(800, 1200)}"
         return output

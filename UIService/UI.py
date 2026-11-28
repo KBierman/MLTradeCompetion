@@ -73,7 +73,7 @@ class CandlestickItem(pg.GraphicsObject):
 class MainWindow(QtWidgets.QMainWindow):
     viewStock = ""
     name = ""
-    bots = 0
+    bots = 0b11111
     
     def __init__(self):
         super().__init__()
@@ -107,12 +107,8 @@ class MainWindow(QtWidgets.QMainWindow):
             checkLabel = QtWidgets.QCheckBox(bot)
             checkLabel.setMaximumHeight(30)
             checkLabel.setCheckState(QtCore.Qt.CheckState.Checked)
-            checkLabel.stateChanged.connect(lambda bots = self.bots,revInd = i: bots & (0b00001 << len("ML-Large,ML-Dumb,ML-Smart,Day-Night,Special".split(",")) - revInd))
+            checkLabel.stateChanged.connect(lambda state, revInd = i: self.changeBotState(state, revInd))
             botLayout.addWidget(checkLabel)
-        # TODO: this err is repeated, most likely from tickCheck ->
-            # Status Code: 200
-            # Error in loading json.
-            # QLayout: Attempting to add QLayout "" to QWidget "", which already has a layout
         botButton = QtWidgets.QPushButton("Make Bot")
         botButton.clicked.connect(self.verifyBots)
         botLayout.addWidget(botButton)
@@ -208,11 +204,11 @@ class MainWindow(QtWidgets.QMainWindow):
 
         self.box = QtWidgets.QWidget()
         self.box.setBaseSize(400,900)
-        topRightLeaderboardLayout = QtWidgets.QVBoxLayout(self.box)
+        self.topRightLeaderboardLayout = QtWidgets.QVBoxLayout(self.box)
 
         self.pixmapHuman = QtGui.QPixmap("./UIService/images/human.png")
         self.pixmapRobot = QtGui.QPixmap("./UIService/images/robot.png")
-        for i in range(len(competitors)):
+        for i, name in enumerate(competitors):
             row = QtWidgets.QWidget()
             row.setMinimumWidth(200)
             row.setMinimumHeight(30)
@@ -224,16 +220,13 @@ class MainWindow(QtWidgets.QMainWindow):
             labelImage = QtWidgets.QLabel()
             labelImage.setStyleSheet("background-color: #ffffff;")
             labelImage.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
-            if (competitors[i] == "User"):
-                labelImage.setPixmap(self.pixmapHuman)
-            else:
-                labelImage.setPixmap(self.pixmapRobot)
+            labelImage.setPixmap(self.pixmapHuman if name == self.name else self.pixmapRobot)
             rowLayout.addWidget(labelImage)
-            labelName = QtWidgets.QLabel(competitors[i])
+            labelName = QtWidgets.QLabel(name)
             labelName.setMinimumHeight(40)
             rowLayout.addWidget(labelName)
             rowLayout.addStretch(1)
-            topRightLeaderboardLayout.addWidget(row)
+            self.topRightLeaderboardLayout.addWidget(row)
 
         self.scrollLeaderboard = QtWidgets.QScrollArea(self)
         
@@ -346,12 +339,15 @@ class MainWindow(QtWidgets.QMainWindow):
         if self.accountInput.text().strip():
             self.stackedContainer.setCurrentIndex(1)
             self.name = self.accountInput.text()
-    
+
+    def changeBotState(self, state, index):
+        self.bots ^= 1 << (len("ML-Large,ML-Dumb,ML-Smart,Day-Night,Special".split(",")) - 1 - index)
     
     def verifyBots(self):
+        print(self.bots)
         if self.bots != 0:
             try:
-                req = request.Request(f"http://{host}:{port}/setBots/:allBots/:user?allBots={self.num}&user={self.name}", data="".encode())
+                req = request.Request(f"http://{host}:{port}/setBots/:allBots/:user?allBots={self.bots}&user={self.name}", data="".encode())
                 with request.urlopen(req) as response:
                         print(f"Status Code: {response.status}")
                         if response.status == 200:
@@ -430,9 +426,18 @@ class MainWindow(QtWidgets.QMainWindow):
         for widg in widgets:
             widg.setDisabled(widg.text() == name)
 
+    def clear_layout(self, layout):
+        while layout.count():
+            item = layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+            elif item.layout() is not None:
+                self.clear_layout(item.layout())
+
     def setLeaderboard(self):    
-        topRightLeaderboardLayout = QtWidgets.QVBoxLayout(self.box)
-        for i in range(len(competitors)):
+        self.clear_layout(self.topRightLeaderboardLayout)
+        for i, name in enumerate(competitors):
             row = QtWidgets.QWidget()
             row.setMinimumWidth(200)
             row.setMinimumHeight(30)
@@ -444,16 +449,14 @@ class MainWindow(QtWidgets.QMainWindow):
             labelImage = QtWidgets.QLabel()
             labelImage.setStyleSheet("background-color: #ffffff;")
             labelImage.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
-            if (competitors[i] == "User"):
-                labelImage.setPixmap(self.pixmapHuman)
-            else:
-                labelImage.setPixmap(self.pixmapRobot)
+            labelImage.setPixmap(self.pixmapHuman if name == self.name else self.pixmapRobot)
             rowLayout.addWidget(labelImage)
-            labelName = QtWidgets.QLabel(self.name if competitors[i] == "User" else competitors[i])
+            labelName = QtWidgets.QLabel(name)
             labelName.setMinimumHeight(40)
             rowLayout.addWidget(labelName)
             rowLayout.addStretch(1)
-            topRightLeaderboardLayout.addWidget(row)
+            self.topRightLeaderboardLayout.addWidget(row)
+        self.box.setLayout(self.topRightLeaderboardLayout)
         
     
     def makeCandle(self):
@@ -488,6 +491,7 @@ def tickCheck(screen, stock):
     global connected
     global stocks
     global buyTable
+    global competitors
     if (not connected):
         try:
             with request.urlopen(f"http://{host}:{port}/init/") as response:
@@ -523,14 +527,13 @@ def tickCheck(screen, stock):
                                 screen.x.append(point[2])
                                 screen.y.append(point[0])
                                 screen.data.append(screen.makeCandle())
-                            for comp in infoJson["competitors"]:
                                 priceCheck = {}
-                                for info in comp.split(","):
+                                for info in infoJson["competitors"].split(","):
                                     base = info.split(":")
                                     priceCheck[base[0]] = float(base[1])
                                 competitors = dict(sorted(priceCheck.items(), key=lambda item: item[1])).keys()
-                        except:
-                            print("Error in loading json.")
+                        except Exception as e:
+                            print(f"Error in loading json. {e}")
                             screen.x = [1]
                             screen.y = [1]
                             screen.data = [[1,1,1,1,1]]
