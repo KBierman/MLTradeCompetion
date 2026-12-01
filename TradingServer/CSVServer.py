@@ -8,6 +8,7 @@ import pandas as pd
 HOST = '127.0.0.1' 
 PORT = 50007
 SCREAMINGPORT = 39393
+OLAPPORT = 49955
 # name: [current PPU, current U unsold, U max]
 stocks = dict({'AAA':[139, 139994,2000000]})
 connections = []
@@ -19,6 +20,7 @@ def startup():
         server.listen()
         print(f"[SERVER] Listening on {HOST}:{PORT}...")        
         threading.Thread(target=outputStreamAll, args=(), kwargs={}).start()
+        threading.Thread(target=outputStreamOLAP, args=(), kwargs={}).start()
         while True:
             conn, addr = server.accept()
             if (conn != ""):
@@ -124,6 +126,55 @@ def outputStreamAll():
                 for conn in connections:
                     print(message)
                     conn.sendall(message.encode('utf-8'))
+
+def outputStreamOLAP():
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
+        server.bind((HOST, OLAPPORT))
+        server.listen()
+        print(f"[SERVER] Listening on {HOST}:{PORT}...") 
+        while True:
+            conn, addr = server.accept()       
+            with conn:
+                print('Connected by', addr)
+                try:
+                    while True:
+                        try:
+                            data = conn.recv(1024).decode()
+                        except ConnectionResetError:
+                                print(f"Connection to {addr} closed.")
+                                break
+                        print(data)
+                        if (data[:5] == "BUY: "):
+                            currentEndIndex = data.index(" shares")
+                            stockAmount = float(data[5:currentEndIndex])
+                            currentStartIndex = data.index("k") + 2
+                            currentEndIndex = data.index(" at")
+                            stock = data[currentStartIndex:currentEndIndex]
+                            currentStartIndex = data.index("ce") + 3
+                            currentEndIndex = data.index("~")
+                            price = float(data[currentStartIndex:currentEndIndex])
+                            currentStartIndex = currentEndIndex + 1
+                            currentEndIndex = data.index("-")+1
+                            user = data[currentStartIndex:currentEndIndex]
+                            currentStartIndex = currentEndIndex + 1
+                            broker = data[currentStartIndex:]
+                            # TODO: next line
+                            if (stocks.get(stock == None)):
+                                conn.sendall("STOCK NOT FOUND".encode())
+                            elif (stockAmount > (stocks[stock][2]-stocks[stock][1])):
+                                conn.sendall("NOT ENOUGH STOCKS -> CANCELED".encode())
+                            elif (price < stocks[stock][0]):
+                                # TODO: waiting list
+                                conn.sendall("NOT AT PRICE -> WAITING LIST".encode())
+                            else:
+                                if price > stocks[stock][0]:
+                                    stocks[stock][0] = price
+                                else: 
+                                    stocks[stock][0] *= 1 + (.02 * 3)
+                                addTransaction(user, broker, price, stock, stockAmount)
+                                conn.sendall("BOUGHT".encode())
+                except KeyboardInterrupt:
+                    print("Ended by user.")
 
 def outputListener(server):
     global connections
